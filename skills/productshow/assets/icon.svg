@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="ProductShow">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#355FC5"/>
+      <stop offset="1" stop-color="#15378B"/>
+    </linearGradient>
+    <linearGradient id="pointer" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#A9E8FF"/>
+      <stop offset="1" stop-color="#67BEFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="220" fill="url(#tile)"/>
+  <path fill="#FCFDFF" fill-rule="evenodd" d="
+    M238 148 H569 C728 148 834 260 834 406
+    C834 492 794 568 726 615 L580 542
+    C530 517 482 553 493 608 L505 668
+    Q486 680 456 680 H355 V829 Q355 880 304 880
+    H223 Q172 880 172 829 V214 Q172 148 238 148 Z
+    M364 317 C364 281 398 260 430 277
+    L628 384 C657 400 657 436 628 452
+    L430 559 C398 576 364 555 364 519 Z"/>
+  <path fill="url(#pointer)" d="
+    M536 606 Q530 572 560 586 L840 726
+    C864 738 859 773 831 775 L752 779
+    L812 859 Q827 879 805 895 L773 918
+    Q751 934 736 912 L676 831 L624 884
+    C609 900 584 893 580 870 Z"/>
+</svg>
