@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parcel Desk 살펴보기</title>
+<link rel="stylesheet" href="player/player.css">
+<style>html, body { margin: 0; background: transparent; } .ipd-player { width: 100%; }</style>
+</head>
+<body>
+<!-- 액자(iframe) 방식으로 넣을 때 쓰는 한 장짜리. 사용: embed.html?flow=주제이름 -->
+<div class="ipd-player" id="p"></div>
+<script>
+  var name = (new URLSearchParams(location.search).get('flow') || '').replace(/[^a-z0-9_-]/gi, '');
+  document.getElementById('p').dataset.flow = 'flows/' + name + '.json';
+</script>
+<script src="player/player.js"></script>
+</body>
+</html>

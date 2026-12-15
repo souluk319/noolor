@@ -1,0 +1,344 @@
+{
+  "id": "delay",
+  "title": "늦는 배송을 먼저 압니다",
+  "aspectRatio": 0.4987,
+  "startStepId": "main",
+  "theme": {
+    "accent": "#645ce8",
+    "surface": "#16181d",
+    "highlight": "#645ce8"
+  },
+  "steps": [
+    {
+      "id": "main",
+      "type": "chapter",
+      "menu": "메인 화면",
+      "background": "assets/delay/01-home.jpg",
+      "align": "center",
+      "title": "늦는 배송을 먼저 압니다",
+      "subtitle": "지연된 주문을 찾아 이유를 확인하는 과정을 직접 눌러보세요.",
+      "paths": [
+        {
+          "label": "지연 주문",
+          "target": "c0"
+        }
+      ]
+    },
+    {
+      "id": "c0",
+      "type": "chapter",
+      "menu": "지연 주문",
+      "align": "left",
+      "background": "assets/delay/01-home.jpg",
+      "title": "지연 주문",
+      "subtitle": "고객이 묻기 전에\n어느 주문이 왜 늦는지 압니다.",
+      "paths": [
+        {
+          "label": "지연 주문 눌러 보기",
+          "target": "c0-1"
+        }
+      ]
+    },
+    {
+      "id": "c0-1",
+      "type": "image",
+      "src": "assets/delay/01-home.jpg",
+      "size": {
+        "width": 1568,
+        "height": 782
+      },
+      "hotspots": [
+        {
+          "x": 0.701,
+          "y": 0.218,
+          "direction": "right",
+          "label": "약속한 날짜를 넘긴\n주문이 몇 건인지\n먼저 봅니다.",
+          "target": null,
+          "ref": {
+            "x": 0.4513,
+            "y": 0.1893,
+            "w": 0.0113,
+            "h": 0.0563
+          }
+        }
+      ],
+      "zoom": {
+        "level": 1.5,
+        "x": 0.701,
+        "y": 0.218
+      }
+    },
+    {
+      "id": "c0-2",
+      "type": "image",
+      "src": "assets/delay/01-home.jpg",
+      "size": {
+        "width": 1568,
+        "height": 782
+      },
+      "hotspots": [
+        {
+          "x": 0.5701,
+          "y": 0.3,
+          "direction": "bottom",
+          "label": "'지연 중'을 눌러\n늦는 주문만 봅니다.",
+          "target": null,
+          "style": "pulsating",
+          "box": {
+            "x": 0.4339,
+            "y": 0.1301,
+            "w": 0.2725,
+            "h": 0.1759
+          },
+          "ref": {
+            "x": 0.4513,
+            "y": 0.1624,
+            "w": 0.2377,
+            "h": 0.11
+          }
+        }
+      ]
+    },
+    {
+      "id": "c0-3",
+      "type": "video",
+      "src": "assets/delay/v01-open-late.mp4",
+      "size": {
+        "width": 1568,
+        "height": 782
+      }
+    },
+    {
+      "id": "c0-4",
+      "type": "image",
+      "src": "assets/delay/02-late.jpg",
+      "size": {
+        "width": 1568,
+        "height": 782
+      },
+      "hotspots": [
+        {
+          "x": 0.8611,
+          "y": 0.351,
+          "direction": "bottom",
+          "label": "주문마다 왜 늦는지\n한 줄에 적혀 있습니다.",
+          "target": null,
+          "ref": {
+            "x": 0.7948,
+            "y": 0.3382,
+            "w": 0.0543,
+            "h": 0.0256
+          }
+        }
+      ]
+    },
+    {
+      "id": "c0-5",
+      "type": "image",
+      "src": "assets/delay/02-late.jpg",
+      "size": {
+        "width": 1568,
+        "height": 782
+      },
+      "hotspots": [
+        {
+          "x": 0.2238,
+          "y": 0.351,
+          "direction": "right",
+          "label": "주문번호를 눌러\n자세한 이유를 봅니다.",
+          "target": null,
+          "style": "pulsating",
+          "box": {
+            "x": 0.1701,
+            "y": 0.3302,
+            "w": 0.0447,
+            "h": 0.0416
+          },
+          "ref": {
+            "x": 0.1741,
+            "y": 0.3382,
+            "w": 0.0367,
+            "h": 0.0256
+          }
+        }
+      ]
+    },
+    {
+      "id": "c0-6",
+      "type": "video",
+      "src": "assets/delay/v02-open-order.mp4",
+      "size": {
+        "width": 1568,
+        "height": 782
+      }
+    },
+    {
+      "id": "c0-7",
+      "type": "image",
+      "src": "assets/delay/03-order.jpg",
+      "size": {
+        "width": 1568,
+        "height": 782
+      },
+      "hotspots": [
+        {
+          "x": 0.2566,
+          "y": 0.2238,
+          "direction": "right",
+          "label": "어디서 멈췄는지\n한 문장으로 알려 줍니다.",
+          "target": null,
+          "ref": {
+            "x": 0.1767,
+            "y": 0.2078,
+            "w": 0.0659,
+            "h": 0.032
+          }
+        }
+      ]
+    },
+    {
+      "id": "c0-8",
+      "type": "image",
+      "src": "assets/delay/03-order.jpg",
+      "size": {
+        "width": 1568,
+        "height": 782
+      },
+      "hotspots": [
+        {
+          "x": 0.351,
+          "y": 0.5454,
+          "direction": "right",
+          "label": "멈춘 지 며칠인지도\n같이 보입니다.",
+          "target": null,
+          "ref": {
+            "x": 0.1958,
+            "y": 0.5326,
+            "w": 0.1412,
+            "h": 0.0256
+          }
+        }
+      ]
+    },
+    {
+      "id": "c0-9",
+      "type": "image",
+      "src": "assets/delay/03-order.jpg",
+      "size": {
+        "width": 1568,
+        "height": 782
+      },
+      "hotspots": [
+        {
+          "x": 0.124,
+          "y": 0.2129,
+          "direction": "right",
+          "label": "다시 '주문'으로 가서\n번호로 찾아봅니다.",
+          "target": null,
+          "style": "pulsating",
+          "box": {
+            "x": 0.0037,
+            "y": 0.18,
+            "w": 0.1323,
+            "h": 0.0659
+          },
+          "ref": {
+            "x": 0.014,
+            "y": 0.1995,
+            "w": 0.0164,
+            "h": 0.0256
+          }
+        }
+      ]
+    },
+    {
+      "id": "c0-10",
+      "type": "video",
+      "src": "assets/delay/v03-back.mp4",
+      "size": {
+        "width": 1568,
+        "height": 782
+      }
+    },
+    {
+      "id": "c0-11",
+      "type": "image",
+      "src": "assets/delay/04-orders.jpg",
+      "size": {
+        "width": 1568,
+        "height": 782
+      },
+      "hotspots": [
+        {
+          "x": 0.9005,
+          "y": 0.19,
+          "direction": "bottom",
+          "label": "주문번호를 넣으면\n그 주문만 남습니다.",
+          "target": null,
+          "style": "pulsating",
+          "box": {
+            "x": 0.82,
+            "y": 0.1301,
+            "w": 0.161,
+            "h": 0.0659
+          },
+          "ref": {
+            "x": 0.824,
+            "y": 0.1381,
+            "w": 0.153,
+            "h": 0.0499
+          },
+          "icon": "play"
+        }
+      ]
+    },
+    {
+      "id": "c0-12",
+      "type": "video",
+      "src": "assets/delay/v04-search.mp4",
+      "size": {
+        "width": 1568,
+        "height": 782
+      },
+      "play": true
+    },
+    {
+      "id": "c0-13",
+      "type": "image",
+      "src": "assets/delay/05-found.jpg",
+      "size": {
+        "width": 1568,
+        "height": 782
+      },
+      "hotspots": [
+        {
+          "x": 0.6745,
+          "y": 0.2916,
+          "direction": "right",
+          "label": "찾은 주문의 상태를\n바로 확인합니다.",
+          "target": null,
+          "ref": {
+            "x": 0.629,
+            "y": 0.2801,
+            "w": 0.0278,
+            "h": 0.0217
+          }
+        }
+      ]
+    },
+    {
+      "id": "e0",
+      "type": "chapter",
+      "background": "assets/delay/03-order.jpg",
+      "align": "center",
+      "title": "늦는 이유가 주문마다 남습니다",
+      "subtitle": "",
+      "paths": [
+        {
+          "label": "처음으로",
+          "target": "main"
+        }
+      ]
+    }
+  ]
+}

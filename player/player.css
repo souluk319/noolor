@@ -1,0 +1,379 @@
+/* Interactive Product Demo player
+ * 생김새와 움직임의 기준은 이 파일이다(자체 디자인: 핀 + 연결선 + 카드, 떠 있는 조작 막대).
+ * 색은 아래 변수로 바꾼다. 바꾸는 방법 세 가지:
+ *   1) 플로우 JSON 의 "theme": { "accent": "#…", "surface": "#…", "highlight": "#…" }
+ *   2) <div class="ipd-player" data-accent="#…" data-surface="#…">
+ *   3) CSS 에서 .ipd-player { --ipd-accent: …; --ipd-surface: …; }
+ * 강조색·판 색 위의 글자색(--ipd-on-accent, --ipd-on-surface)은 1)·2)로 바꾸면 밝기를 보고 자동으로 정해진다
+ */
+/* 크기 계산 방식을 플레이어 안에서 직접 정한다. 넣는 페이지에 * { box-sizing } 규칙이 있든 없든 같은 크기로 나오게 한다 */
+.ipd-player, .ipd-player *, .ipd-player *::before, .ipd-player *::after { box-sizing: border-box; }
+.ipd-player {
+  --ipd-accent: #12a58c;      /* 강조색: 핀과 진행 표시에만 조금 쓴다 */
+  --ipd-on-accent: #fff;      /* 강조색 위의 글자 */
+  --ipd-surface: #16181d;     /* 말풍선 카드와 조작 버튼의 판 */
+  --ipd-on-surface: #fff;     /* 판 위의 글자 */
+  --ipd-ink: #0f172a;
+  --ipd-paper: #fff;
+  --ipd-ease: cubic-bezier(0.65, 0, 0.35, 1);
+  --ipd-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ipd-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  font-family: "Noto Sans KR", "Pretendard", system-ui, sans-serif;
+  font-size: 16px; /* JS가 폭에 비례해 덮어씀 */
+  line-height: 1.5;
+  color: var(--ipd-ink);
+  user-select: none;
+}
+.ipd-player:focus { outline: none; }
+.ipd-player:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.ipd-player:fullscreen { border: 0; background: #000; display: flex; align-items: center; }
+
+.ipd-stage { position: absolute; inset: 0; overflow: hidden; }
+.ipd-canvas, .ipd-hotspots {
+  position: absolute; inset: 0;
+  transform-origin: 0 0;
+  transition: transform 0.7s var(--ipd-ease);
+}
+.ipd-canvas img, .ipd-canvas video {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: fill; display: block;
+  opacity: 0; transition: opacity 0.28s var(--ipd-ease);
+}
+.ipd-canvas img.is-on, .ipd-canvas video.is-on { opacity: 1; }
+.ipd-hotspots { pointer-events: none; }
+
+/* 핫스팟: 크기 0인 앵커. 확대 배율의 역수로 스케일해 글자 크기를 유지한다.
+   구성: 핀(가리키는 지점) — 연결선 — 카드(설명). --gap 은 핀에서 카드까지의 거리 */
+.ipd-hs { position: absolute; width: 0; height: 0; transform-origin: 0 0; pointer-events: auto; --gap: 1.8em; }
+.ipd-hs[data-style="pulsating"] { --gap: 3em; }
+.ipd-hs[data-icon="play"] { --gap: 3.5em; }
+/* 핀: 강조색 점에 흰 테. "여기를 누르세요"(pulsating)일 때만 강조색 번짐이 천천히 숨 쉬듯 커졌다 작아진다 */
+.ipd-hs-dot {
+  position: absolute; left: -1.5em; top: -1.5em; width: 3em; height: 3em;
+  border: 0; padding: 0; border-radius: 50%; cursor: pointer; background: none; font-size: 1em;
+}
+.ipd-hs-dot > span { position: absolute; left: 50%; top: 50%; display: block; border-radius: 50%; box-sizing: border-box; pointer-events: none; }
+.ipd-hs-in {
+  width: 0.8em; height: 0.8em; margin: -0.4em 0 0 -0.4em;
+  background: var(--ipd-accent);
+  box-shadow: 0 0 0 0.17em #fff, 0 0.15em 0.55em rgba(0, 0, 0, 0.4);
+  transition: transform 0.3s var(--ipd-spring);
+}
+.ipd-hs-out {
+  width: 2.6em; height: 2.6em; margin: -1.3em 0 0 -1.3em;
+  background: color-mix(in srgb, var(--ipd-accent) 24%, transparent);
+  animation: ipd-breathe 2.4s ease-in-out infinite;
+}
+.ipd-hs-fill {
+  width: 2.6em; height: 2.6em; margin: -1.3em 0 0 -1.3em;
+  border: 0.09em solid color-mix(in srgb, var(--ipd-accent) 70%, transparent);
+  opacity: 0; transform: scale(0.6);
+  transition: transform 0.35s var(--ipd-spring), opacity 0.25s var(--ipd-ease);
+}
+.ipd-hs-dot:hover .ipd-hs-in, .ipd-hs-dot:focus-visible .ipd-hs-in { transform: scale(1.3); }
+.ipd-hs-dot:hover .ipd-hs-fill, .ipd-hs-dot:focus-visible .ipd-hs-fill { opacity: 1; transform: scale(1); }
+/* 설명만 하는 스텝: 작은 핀만 두고 번짐은 없다 */
+.ipd-hs[data-style="callout"] .ipd-hs-out, .ipd-hs[data-style="callout"] .ipd-hs-fill { display: none; }
+.ipd-hs[data-style="callout"] .ipd-hs-in { width: 0.6em; height: 0.6em; margin: -0.3em 0 0 -0.3em; box-shadow: 0 0 0 0.14em #fff, 0 0.1em 0.4em rgba(0, 0, 0, 0.35); }
+/* 누르면 시연 영상이 재생되는 자리: 핀이 강조색 재생 버튼이 된다 */
+.ipd-hs[data-icon="play"] .ipd-hs-in { width: 2.3em; height: 2.3em; margin: -1.15em 0 0 -1.15em; box-shadow: 0 0 0 0.16em #fff, 0 0.3em 0.9em rgba(0, 0, 0, 0.35); }
+.ipd-hs[data-icon="play"] .ipd-hs-out, .ipd-hs[data-icon="play"] .ipd-hs-fill { width: 3.6em; height: 3.6em; margin: -1.8em 0 0 -1.8em; }
+.ipd-hs[data-icon="play"] .ipd-hs-dot:hover .ipd-hs-in { transform: scale(1.1); }
+.ipd-hs-dot .ipd-ico { position: absolute; left: 50%; top: 50%; width: 1.1em; height: 1.1em; margin: -0.55em 0 0 -0.5em; color: var(--ipd-on-accent); pointer-events: none; }
+
+/* 카드: 판 색 한 가지로 된 조용한 바탕에 글자와 '다음' 버튼만 둔다. 강조색은 평소에는 쓰지 않는다.
+   카드 전체가 하나의 버튼처럼 반응한다. 올리면 판이 튕기듯 살짝 커지고 '다음' 버튼이 강조색으로 바뀌며 화살표가 앞으로 나간다. 누르면 눌려 들어간다 */
+.ipd-callout {
+  position: absolute; min-width: 13em; max-width: 19em; width: max-content;
+  padding: 0.95em 1.05em 0.8em 1.1em; border-radius: 0.75em;
+  color: var(--ipd-on-surface); isolation: isolate;
+  font-size: 1em; font-weight: 500; line-height: 1.55; letter-spacing: -0.01em; text-align: left;
+  --dx: 0em; --dy: 0em;
+  animation: ipd-pop 0.34s var(--ipd-out) 0.16s both;
+  cursor: pointer;
+}
+.ipd-callout::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 0.75em; pointer-events: none;
+  background: color-mix(in srgb, var(--ipd-surface) 96%, transparent);
+  -webkit-backdrop-filter: blur(0.5em); backdrop-filter: blur(0.5em);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0.9em 2.4em rgba(0, 0, 0, 0.24), 0 0.2em 0.6em rgba(0, 0, 0, 0.14);
+  transition: inset 0.45s var(--ipd-spring), border-radius 0.45s var(--ipd-spring), box-shadow 0.3s var(--ipd-ease);
+}
+.ipd-callout:hover::after {
+  inset: -0.35em; border-radius: 1em;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1.4em 3.2em rgba(0, 0, 0, 0.32), 0 0.3em 0.9em rgba(0, 0, 0, 0.18);
+}
+.ipd-callout:active::after { inset: -0.1em; border-radius: 0.82em; transition-duration: 0.12s; }
+.ipd-callout:hover .ipd-callout-next { background: var(--ipd-accent); color: var(--ipd-on-accent); }
+.ipd-callout:hover .ipd-callout-next .ipd-ico { transform: translateX(0.18em); }
+.ipd-callout:hover .ipd-callout-count { color: color-mix(in srgb, var(--ipd-on-surface) 80%, transparent); }
+.ipd-callout-count { transition: color 0.3s var(--ipd-ease); }
+.ipd-callout-text { white-space: pre-line; }
+/* 연결선: 핀에서 카드까지 잇는 가는 선. 카드와 같은 색이고, 밝은 판에서는 어두운 선으로 바뀐다(--ipd-line 은 JS가 정한다) */
+.ipd-callout::before {
+  content: ""; position: absolute; z-index: -2; border-radius: 1em; pointer-events: none;
+  background: var(--ipd-line, var(--ipd-surface)); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
+}
+.ipd-callout[data-shifted]::before { display: none; } /* 화면 안으로 밀려 들어온 카드는 선이 어긋나므로 감춘다 */
+.ipd-hs[data-dir="right"] .ipd-callout { left: var(--gap); top: -1.6em; --dx: -0.5em; }
+.ipd-hs[data-dir="right"] .ipd-callout::before { left: calc(0.55em - var(--gap)); width: calc(var(--gap) - 0.55em); top: calc(1.6em - 0.05em); height: 0.1em; }
+.ipd-hs[data-dir="left"] .ipd-callout { right: var(--gap); top: -1.6em; --dx: 0.5em; }
+.ipd-hs[data-dir="left"] .ipd-callout::before { right: calc(0.55em - var(--gap)); width: calc(var(--gap) - 0.55em); top: calc(1.6em - 0.05em); height: 0.1em; }
+.ipd-hs[data-dir="bottom"] .ipd-callout { top: var(--gap); left: 0; margin-left: -9.5em; --dy: -0.5em; }
+.ipd-hs[data-dir="bottom"] .ipd-callout::before { top: calc(0.55em - var(--gap)); height: calc(var(--gap) - 0.55em); left: calc(9.5em - 0.05em); width: 0.1em; }
+.ipd-hs[data-dir="top"] .ipd-callout { bottom: var(--gap); left: 0; margin-left: -9.5em; --dy: 0.5em; }
+.ipd-hs[data-dir="top"] .ipd-callout::before { bottom: calc(0.55em - var(--gap)); height: calc(var(--gap) - 0.55em); left: calc(9.5em - 0.05em); width: 0.1em; }
+.ipd-hs[data-dir="top"] .ipd-callout, .ipd-hs[data-dir="bottom"] .ipd-callout { width: 19em; min-width: 0; }
+.ipd-callout-foot { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-top: 0.75em; }
+.ipd-callout-count { font-size: 0.78em; font-weight: 500; color: color-mix(in srgb, var(--ipd-on-surface) 55%, transparent); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.ipd-callout-next {
+  display: inline-flex; align-items: center; gap: 0.35em;
+  height: 2em; padding: 0 0.7em 0 0.85em;
+  border: 0; border-radius: 1em; cursor: pointer;
+  background: var(--ipd-on-surface); color: var(--ipd-surface);
+  font: inherit; font-size: 0.86em; font-weight: 700; line-height: 1;
+  transition: transform 0.2s var(--ipd-ease), background 0.2s, color 0.2s;
+}
+.ipd-callout-next .ipd-ico { width: 1.05em; height: 1.05em; transition: transform 0.25s var(--ipd-out); }
+.ipd-callout-next:hover { background: var(--ipd-accent); color: var(--ipd-on-accent); }
+.ipd-callout-next:hover .ipd-ico { transform: translateX(0.15em); }
+.ipd-ico { display: inline-flex; width: 1.15em; height: 1.15em; flex: none; }
+.ipd-ico svg { width: 100%; height: 100%; display: block; }
+
+/* 챕터 화면 */
+.ipd-chapter {
+  position: absolute; inset: 0; z-index: 3;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 0 5%;
+  opacity: 0; pointer-events: none; transition: opacity 0.3s var(--ipd-ease);
+}
+.ipd-chapter.is-on { opacity: 1; pointer-events: auto; }
+.ipd-chapter-bg {
+  position: absolute; inset: -3%; z-index: -1;
+  background-size: cover; background-position: center;
+  filter: blur(0.7em) saturate(0.9);
+}
+.ipd-chapter-bg::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(246, 247, 249, 0.8));
+}
+.ipd-chapter[data-align="left"] .ipd-chapter-bg::after {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.86) 45%, rgba(255, 255, 255, 0.62) 100%);
+}
+.ipd-chapter[data-align="center"] { align-items: center; text-align: center; }
+.ipd-chapter[data-align="left"] { align-items: flex-start; text-align: left; padding-left: 7%; }
+.ipd-chapter h2 { margin: 0; font-size: 2.1em; font-weight: 700; line-height: 1.3; letter-spacing: -0.03em; text-wrap: balance; }
+.ipd-chapter p { margin: 0.6em 0 0; font-size: 1.05em; color: #4b5563; letter-spacing: -0.01em; text-wrap: balance; }
+.ipd-paths { display: flex; flex-direction: column; gap: 0.7em; margin-top: 1.8em; }
+.ipd-path {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1.4em;
+  min-width: 14em; padding: 0.6em 0.65em 0.6em 1.3em;
+  border: 0; border-radius: 0.75em; cursor: pointer;
+  background: var(--ipd-surface); color: var(--ipd-on-surface);
+  font: inherit; font-size: 1em; font-weight: 600; letter-spacing: -0.01em; text-align: left;
+  box-shadow: 0 0.5em 1.4em rgba(0, 0, 0, 0.16);
+  transform-origin: center;
+  transition: transform 0.4s var(--ipd-spring), filter 0.25s, box-shadow 0.35s var(--ipd-ease);
+}
+/* 화살표는 강조색 동그라미 안에 둔다. 평소에는 옅은 바탕에 강조색 화살표, 올리면 강조색으로 채워진다 */
+.ipd-path .ipd-ico {
+  box-sizing: content-box; padding: 0.42em; border-radius: 50%;
+  background: color-mix(in srgb, var(--ipd-accent) 22%, transparent); color: var(--ipd-accent);
+  transition: transform 0.25s var(--ipd-ease), background 0.25s, color 0.25s;
+}
+/* 올리면 버튼이 살짝 떠오르며 커지고, 누르는 순간에는 눌린다 */
+.ipd-path:hover { transform: translateY(-0.12em) scale(1.04); box-shadow: 0 1em 2.2em rgba(0, 0, 0, 0.26); }
+.ipd-path:active { transform: scale(0.99); transition-duration: 0.1s; }
+.ipd-path:hover .ipd-ico { background: var(--ipd-accent); color: var(--ipd-on-accent); transform: translateX(0.15em); }
+.ipd-chapter[data-align="left"] .ipd-path { min-width: 11em; }
+.ipd-path.is-watch { flex-direction: row-reverse; background: rgba(255, 255, 255, 0.94); color: var(--ipd-ink); }
+.ipd-path.is-watch:hover { background: #fff; }
+.ipd-path.is-watch:hover .ipd-ico { transform: none; }
+.ipd-chapter.is-on .ipd-rise { animation: ipd-rise 0.5s var(--ipd-out) both; }
+.ipd-chapter.is-on .ipd-rise:nth-child(2) { animation-delay: 0.06s; }
+.ipd-chapter.is-on .ipd-rise:nth-child(3) { animation-delay: 0.12s; }
+
+/* 컨트롤: 모든 버튼이 같은 크기·같은 유리판 스타일 */
+.ipd-bar { position: absolute; z-index: 5; display: flex; align-items: center; gap: 0.4em; }
+.ipd-bar.tl { top: 0.9em; left: 0.9em; }
+.ipd-bar.tr { top: 0.9em; right: 0.9em; }
+.ipd-bar.bl { bottom: 0.9em; left: 0.9em; }
+.ipd-btn, .ipd-nav {
+  background: color-mix(in srgb, var(--ipd-surface) 78%, transparent); color: var(--ipd-on-surface);
+  -webkit-backdrop-filter: blur(0.6em) saturate(1.4); backdrop-filter: blur(0.6em) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 0.2em 0.8em rgba(0, 0, 0, 0.18);
+}
+.ipd-btn {
+  width: 2em; height: 2em; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: 0.6em; cursor: pointer; font-size: 1em; line-height: 1;
+  transition: background 0.2s, opacity 0.2s, transform 0.2s var(--ipd-ease);
+}
+.ipd-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--ipd-surface) 95%, transparent); }
+.ipd-btn:active:not(:disabled) { transform: scale(0.94); }
+.ipd-btn:disabled { cursor: default; }
+.ipd-btn:disabled .ipd-ico { opacity: 0.35; }
+.ipd-nav { display: flex; align-items: center; border-radius: 0.6em; }
+.ipd-nav .ipd-btn { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ipd-nav .ipd-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.ipd-count {
+  min-width: 3.6em; padding: 0 0.1em; text-align: center;
+  font-size: 0.8em; font-weight: 500; color: color-mix(in srgb, var(--ipd-on-surface) 82%, transparent);
+  font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+}
+.ipd-count[hidden] { display: none; }
+.ipd-btn:focus-visible, .ipd-path:focus-visible, .ipd-hs-dot:focus-visible, .ipd-callout-next:focus-visible, .ipd-menu button:focus-visible {
+  outline: 0.15em solid #2563eb; outline-offset: 0.15em;
+}
+.ipd-menu {
+  position: absolute; z-index: 6; left: 0.9em; bottom: 3.4em;
+  min-width: 14em; padding: 0.4em; border-radius: 0.6em;
+  background: rgba(255, 255, 255, 0.96); -webkit-backdrop-filter: blur(0.6em); backdrop-filter: blur(0.6em);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 0.8em 2.4em rgba(0, 0, 0, 0.2);
+  display: none; flex-direction: column;
+}
+.ipd-menu.is-on { display: flex; animation: ipd-fade 0.2s ease both; }
+.ipd-menu button {
+  padding: 0.55em 0.8em; border: 0; border-radius: 0.4em; cursor: pointer;
+  background: none; font: inherit; font-size: 0.95em; text-align: left;
+}
+.ipd-menu button:hover { background: #f3f4f6; }
+.ipd-menu button::before { content: ""; display: inline-block; width: 0.3em; height: 0.3em; margin-right: 0.8em; border-radius: 50%; background: #9ca3af; vertical-align: middle; }
+.ipd-menu .ipd-menu-cta {
+  margin: 0.5em 0.3em 0.2em; padding: 0.6em 0.8em; border-radius: 0.4em;
+  background: var(--ipd-accent); color: var(--ipd-on-accent); font-size: 0.9em; font-weight: 700;
+  text-align: center; text-decoration: none;
+}
+.ipd-progress { display: none; }
+/* 하단 조작 막대: 왼쪽 아래 메뉴 버튼과 같은 줄에 떠 있는 막대. 아래쪽에 마우스를 올리면 떠오른다.
+   평소: 단계마다 마디가 있는 한 줄 레일(지나온 곳은 강조색). 마디를 누르면 그 단계로 간다.
+   시연 영상: 레일 대신 그 영상의 재생 막대로 바뀐다. 영상 한 편 방식: 마디 간격이 시간에 비례하고 재생 위치가 끝까지 흐른다 */
+.ipd-timeline {
+  position: absolute; z-index: 4; left: 3.7em; right: 0.9em; bottom: 0.9em; height: 2em;
+  display: flex; align-items: center; gap: 0.55em; padding: 0 0.6em 0 0.5em; border-radius: 0.6em;
+  background: color-mix(in srgb, var(--ipd-surface) 80%, transparent); color: var(--ipd-on-surface);
+  -webkit-backdrop-filter: blur(0.6em) saturate(1.4); backdrop-filter: blur(0.6em) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 0.3em 1em rgba(0, 0, 0, 0.2);
+  opacity: 0; transform: translateY(0.5em); pointer-events: none;
+  transition: opacity 0.2s var(--ipd-ease), transform 0.35s var(--ipd-out);
+}
+.ipd-player.is-tl .ipd-timeline, .ipd-player.is-paused .ipd-timeline, .ipd-player.is-auto .ipd-timeline { opacity: 1; transform: none; pointer-events: auto; }
+@media (hover: none) { .ipd-timeline { opacity: 1; transform: none; pointer-events: auto; } }
+.ipd-tl-track { flex: 1 1 0; min-width: 0; display: flex; align-items: stretch; height: 100%; padding: 0 0.5em 0 0.2em; }
+/* 한 칸 = 한 단계. 칸 전체가 누르는 영역이고, 안에 레일(::before)과 오른쪽 끝의 마디(::after)를 그린다 */
+.ipd-tl-seg {
+  flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; position: relative;
+  --rail: color-mix(in srgb, var(--ipd-on-surface) 26%, transparent);
+  --node: color-mix(in srgb, var(--ipd-on-surface) 55%, var(--ipd-surface));
+}
+.ipd-tl-seg::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 0.14em; margin-top: -0.07em; background: var(--rail); transition: background 0.25s; }
+.ipd-tl-seg:first-child::before { border-radius: 1em 0 0 1em; }
+.ipd-tl-seg::after {
+  content: ""; position: absolute; z-index: 1; right: -0.2em; top: 50%; width: 0.4em; height: 0.4em; margin-top: -0.2em; border-radius: 50%;
+  background: var(--node); transition: transform 0.3s var(--ipd-spring), background 0.25s, box-shadow 0.25s;
+}
+.ipd-tl-seg.is-past { --rail: var(--ipd-accent); --node: var(--ipd-accent); }
+.ipd-tl-seg.is-now { --rail: var(--ipd-accent); --node: var(--ipd-accent); }
+.ipd-tl-seg.is-now::after { transform: scale(1.7); box-shadow: 0 0 0 0.12em color-mix(in srgb, var(--ipd-accent) 40%, transparent); }
+.ipd-tl-seg:hover::after { transform: scale(1.9); }
+.ipd-tl-seg:focus-visible { outline: 0.12em solid var(--ipd-on-surface); outline-offset: -0.3em; border-radius: 0.3em; }
+/* 시연 영상: 다른 칸은 접고, 현재 칸이 그 영상의 재생 막대가 된다(--p: 0~1 재생 위치) */
+.ipd-timeline.is-video .ipd-tl-seg:not(.is-now) { display: none; }
+.ipd-timeline.is-video .ipd-tl-seg.is-now { touch-action: none; }
+.ipd-timeline.is-video .ipd-tl-seg.is-now::before {
+  height: 0.24em; margin-top: -0.12em; border-radius: 1em;
+  background: linear-gradient(to right, var(--ipd-accent) calc(var(--p, 0) * 100%), color-mix(in srgb, var(--ipd-on-surface) 26%, transparent) 0);
+}
+.ipd-timeline.is-video .ipd-tl-seg.is-now::after { display: none; }
+.ipd-tl-knob {
+  position: absolute; z-index: 2; top: 50%; left: 0; width: 0.62em; height: 0.62em; margin: -0.31em 0 0 -0.31em;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 0 0.14em var(--ipd-accent), 0 0.1em 0.4em rgba(0, 0, 0, 0.4); pointer-events: none;
+  opacity: 0; transition: opacity 0.2s;
+}
+.ipd-timeline.is-video .ipd-tl-knob, .ipd-timeline.is-film .ipd-tl-knob { opacity: 1; }
+/* 영상 한 편 방식: 칸 폭이 그 단계의 길이에 비례한다. 현재 칸은 흐른 만큼만 강조색으로 찬다 */
+.ipd-timeline.is-film .ipd-tl-seg.is-now { --rail: color-mix(in srgb, var(--ipd-on-surface) 26%, transparent); --node: color-mix(in srgb, var(--ipd-on-surface) 55%, var(--ipd-surface)); }
+.ipd-timeline.is-film .ipd-tl-seg.is-now::after { transform: none; box-shadow: none; }
+.ipd-tl-fill { position: absolute; left: 0; top: 50%; height: 0.14em; margin-top: -0.07em; width: 0; background: var(--ipd-accent); pointer-events: none; }
+.ipd-canvas video.ipd-film { cursor: pointer; }
+.ipd-tl-btn {
+  flex: none; height: 1.5em; min-width: 1.5em; padding: 0 0.25em; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 0.4em; cursor: pointer; background: none; color: inherit;
+  font: inherit; font-size: 1em; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+  transition: background 0.2s var(--ipd-ease);
+}
+.ipd-tl-btn .ipd-ico { width: 1em; height: 1em; }
+.ipd-tl-btn:hover { background: color-mix(in srgb, var(--ipd-on-surface) 16%, transparent); }
+.ipd-tl-btn:focus-visible { outline: 0.12em solid var(--ipd-on-surface); outline-offset: 0.05em; }
+.ipd-tl-rate { font-size: 0.74em; }
+.ipd-tl-x { margin-left: 0.08em; }
+.ipd-tl-time {
+  flex: none; display: inline-flex; gap: 0.3em; font-size: 0.66em; font-weight: 600; line-height: 1;
+  color: color-mix(in srgb, var(--ipd-on-surface) 65%, transparent); font-variant-numeric: tabular-nums;
+}
+.ipd-tl-time b { color: var(--ipd-on-surface); font-weight: 600; }
+/* 멈췄을 때: 화면을 뿌옇게 가리고 가운데에 '이어서 재생' 알약 버튼을 띄운다 */
+.ipd-bigplay {
+  position: absolute; inset: 0; z-index: 3; display: none; place-items: center;
+  border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--ipd-on-surface);
+  background: rgba(255, 255, 255, 0.32); -webkit-backdrop-filter: blur(0.22em) saturate(0.85); backdrop-filter: blur(0.22em) saturate(0.85);
+}
+.ipd-player.is-paused .ipd-bigplay { display: grid; animation: ipd-fade 0.2s ease both; }
+.ipd-bigplay-pill {
+  display: inline-flex; align-items: center; gap: 0.7em; padding: 0.5em 1.25em 0.5em 0.5em; border-radius: 2em;
+  background: var(--ipd-surface); font-size: 1em; font-weight: 600; letter-spacing: -0.01em;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 0.8em 2.4em rgba(0, 0, 0, 0.3);
+  transition: transform 0.35s var(--ipd-spring), box-shadow 0.3s var(--ipd-ease);
+}
+.ipd-bigplay-pill .ipd-ico { width: 1.05em; height: 1.05em; padding: 0.6em; box-sizing: content-box; border-radius: 50%; background: var(--ipd-accent); color: var(--ipd-on-accent); }
+.ipd-bigplay:hover .ipd-bigplay-pill { transform: translateY(-0.15em) scale(1.04); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 1.2em 3em rgba(0, 0, 0, 0.36); }
+.ipd-bigplay:active .ipd-bigplay-pill { transform: scale(0.98); transition-duration: 0.1s; }
+.ipd-bigplay:focus-visible { outline: 0.2em solid #2563eb; outline-offset: -0.4em; }
+.ipd-canvas video.is-play { cursor: pointer; }
+
+/* 눌러야 할 요소 강조: 테두리 없이, 버튼에 마우스를 올렸을 때처럼 제품의 청록색 배경이 옅게 깔린다.
+   반투명이라 아래 글자와 아이콘은 그대로 보인다(이미지와 다른 레이어라 blend-mode 는 먹지 않는다) */
+.ipd-box {
+  position: absolute; box-sizing: border-box; pointer-events: auto; cursor: pointer;
+  margin: 0; padding: 0; border: 0; font: inherit;
+  border-radius: calc(0.55em * var(--inv, 1));
+  background: color-mix(in srgb, var(--ipd-box, var(--ipd-accent)) 17%, transparent);
+  transition: background 0.2s var(--ipd-ease);
+  animation: ipd-box-in 0.45s var(--ipd-ease) 0.25s both;
+}
+.ipd-box:hover { background: color-mix(in srgb, var(--ipd-box, var(--ipd-accent)) 25%, transparent); }
+.ipd-box:active { background: color-mix(in srgb, var(--ipd-box, var(--ipd-accent)) 34%, transparent); }
+@keyframes ipd-box-in { 0% { opacity: 0; transform: scale(0.96); } 100% { opacity: 1; transform: none; } }
+@keyframes ipd-rise { 0% { opacity: 0; transform: translateY(1em); } 100% { opacity: 1; transform: none; } }
+@keyframes ipd-fade { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes ipd-pop { 0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.97); } 100% { opacity: 1; transform: none; } }
+@keyframes ipd-breathe { 0%, 100% { transform: scale(0.72); opacity: 0.95; } 50% { transform: scale(1.18); opacity: 0.4; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ipd-box { animation: none; }
+  .ipd-canvas, .ipd-hotspots { transition: none; }
+  .ipd-chapter.is-on .ipd-rise, .ipd-hs-out, .ipd-callout { animation: none; }
+  .ipd-tl-seg::after, .ipd-hs-in, .ipd-hs-fill, .ipd-callout::after, .ipd-bigplay-pill, .ipd-timeline { transition: none; }
+  .ipd-path:hover, .ipd-path:active { transform: none; }
+}
+
+/* 탭 셸 */
+.ipd-tabs { display: grid; grid-template-columns: repeat(var(--ipd-tab-count, 3), 1fr); gap: 16px; margin: 0 0 32px; padding: 0; list-style: none; }
+.ipd-tabs li { border-top: 1px solid #d1d5db; transition: border-color 0.5s; }
+.ipd-tabs li.is-on { border-top-color: #000; }
+.ipd-tab { display: block; width: 100%; padding: 16px 16px 16px 8px; border: 0; background: none; cursor: pointer; text-align: left; font: inherit; }
+.ipd-tab strong { display: block; font-size: 16px; font-weight: 500; color: #6b7280; transition: color 0.5s; }
+.ipd-tabs li.is-on .ipd-tab strong { color: #000; }
+.ipd-tab strong + span { display: block; margin-top: 8px; min-height: 3em; font-size: 14px; color: #6b7280; white-space: pre-line; opacity: 0; transition: opacity 0.5s; }
+.ipd-tabs li.is-on .ipd-tab strong + span { opacity: 1; }
+.ipd-panels { position: relative; width: 100%; }
+.ipd-panel { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
+.ipd-panel.is-on { opacity: 1; pointer-events: auto; }
+@media (max-width: 1023px) { .ipd-tabs { gap: 0; } .ipd-tab strong + span { display: none; } }
+
+/* 지원하지 않는 기능의 버튼은 숨긴다 (예: iPhone Safari의 전체화면) */
+.ipd-btn[hidden] { display: none !important; }

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>쇼케이스 다듬기</title>
+<link rel="stylesheet" href="/player/player.css">
+<style>
+  :root { --bg: #f4f5f7; --panel: #fff; --line: #e3e5e9; --ink: #16181d; --mute: #6b7280; --pick: #16181d; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.5 "Pretendard", "Noto Sans KR", system-ui, sans-serif; color: var(--ink); background: var(--bg); display: grid; grid-template-columns: 264px minmax(0, 1fr) 320px; grid-template-rows: 52px minmax(0, 1fr); }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header strong { font-size: 15px; }
+  header select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  header .sp { flex: 1; }
+  header a { color: var(--mute); text-decoration: none; font-size: 13px; }
+  #status { font-size: 13px; color: var(--mute); }
+  #status.err { color: #c62828; }
+  nav { overflow: auto; background: var(--panel); border-right: 1px solid var(--line); padding: 8px 0 24px; }
+  nav h3 { margin: 14px 16px 4px; font-size: 12px; font-weight: 600; color: var(--mute); }
+  nav button { display: flex; gap: 8px; width: 100%; padding: 7px 16px; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; color: inherit; }
+  nav button:hover { background: #f1f2f4; }
+  nav button.on { background: var(--pick); color: #fff; }
+  nav button .n { flex: none; width: 20px; color: var(--mute); font-variant-numeric: tabular-nums; }
+  nav button.on .n { color: #c9ccd3; }
+  nav button .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  nav button .k { margin-left: auto; flex: none; font-size: 11px; color: var(--mute); }
+  nav button.on .k { color: #c9ccd3; }
+  main { overflow: auto; padding: 20px; }
+  #stage { position: relative; max-width: 1180px; margin: 0 auto; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 12px 32px -16px rgba(0,0,0,.25); }
+  #stage.placing { cursor: crosshair; }
+  #stage.placing .ipd-player * { pointer-events: none !important; }
+  .hint { max-width: 1180px; margin: 12px auto 0; color: var(--mute); font-size: 13px; }
+  .warn { max-width: 1180px; margin: 16px auto 0; padding: 12px 16px; background: #fff8e6; border: 1px solid #f1dca3; border-radius: 10px; font-size: 13px; }
+  .warn b { display: block; margin-bottom: 4px; }
+  .warn li { margin-left: 18px; }
+  aside { overflow: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 16px; }
+  aside h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
+  aside section { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+  aside section:last-child { border: 0; }
+  label { display: block; margin: 10px 0 4px; font-size: 12px; color: var(--mute); }
+  textarea, input[type=text] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; resize: vertical; }
+  textarea:focus, input:focus { outline: 2px solid var(--pick); outline-offset: -1px; }
+  .count { margin-top: 4px; font-size: 12px; color: var(--mute); }
+  .count .over { color: #c62828; font-weight: 600; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button, .btn { padding: 6px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+  .seg button.on { background: var(--pick); border-color: var(--pick); color: #fff; }
+  .btn.primary { background: var(--pick); border-color: var(--pick); color: #fff; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .colors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .colors input[type=color] { width: 100%; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .sw { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .sw button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+  .muted { color: var(--mute); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <strong id="pname">쇼케이스 다듬기</strong>
+  <select id="flowSel" aria-label="주제"></select>
+  <span id="status">불러오는 중</span>
+  <span class="sp"></span>
+  <a href="/" target="_blank" rel="noopener">미리보기 새 창으로 ↗</a>
+</header>
+<nav id="list" aria-label="단계 목록"></nav>
+<main>
+  <div id="stage"></div>
+  <p class="hint" id="hint">왼쪽에서 단계를 고르고 오른쪽에서 고칩니다. 고친 것은 바로 저장되고, 다시 찍거나 다시 엮어도 남습니다.</p>
+  <div class="warn" id="warn" hidden></div>
+</main>
+<aside>
+  <section id="stepBox" hidden>
+    <h2 id="stepTitle">단계</h2>
+    <label for="say">말풍선 문구 (한 줄 16자 안팎, 최대 3줄)</label>
+    <textarea id="say" rows="3"></textarea>
+    <div class="count" id="count"></div>
+    <label>말풍선이 붙는 쪽</label>
+    <div class="row seg" id="dir"><button data-v="right">오른쪽</button><button data-v="bottom">아래</button><button data-v="left">왼쪽</button><button data-v="top">위</button></div>
+    <label>확대</label>
+    <div class="row seg" id="zoom"><button data-v="0">안 함</button><button data-v="1.4">조금</button><button data-v="1.5">보통</button><button data-v="1.8">크게</button></div>
+    <label for="target">가리킬 요소 (이 화면에서 위치를 읽어 둔 것)</label>
+    <select id="target" style="width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff"></select>
+    <label>핀 위치</label>
+    <div class="row"><button class="btn" id="place">화면을 눌러 핀 옮기기</button><button class="btn" id="unpin">자동 위치로</button></div>
+    <label>순서</label>
+    <div class="row"><button class="btn" id="up">앞으로</button><button class="btn" id="down">뒤로</button><button class="btn" id="del">이 단계 지우기</button></div>
+    <div class="row" style="margin-top:6px"><button class="btn" id="add">이 화면에 설명 단계 넣기</button></div>
+    <p class="muted" id="stepNote"></p>
+  </section>
+  <section id="chBox" hidden>
+    <h2>이 챕터</h2>
+    <label for="why">제목 화면의 한 줄 (왜 필요한가)</label>
+    <textarea id="why" rows="2"></textarea>
+    <label for="closing">마무리 화면의 한 줄</label>
+    <input type="text" id="closing">
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="saveCh">챕터 문구 저장</button></div>
+  </section>
+  <section>
+    <h2>색</h2>
+    <div class="colors">
+      <div><label for="accent">강조색</label><input type="color" id="accent"></div>
+      <div><label for="surface">판 색</label><input type="color" id="surface"></div>
+    </div>
+    <div id="cands"></div>
+    <p class="muted">강조색은 핀·진행 표시·마우스를 올린 버튼에, 판 색은 말풍선과 조작 버튼 바탕에 쓰입니다.</p>
+  </section>
+</aside>
+<script src="/player/player.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const S = { state: null, flow: null, step: null, player: null, placing: false };
+  const status = (t, err) => { $('status').textContent = t; $('status').className = err ? 'err' : ''; };
+  const api = async (path, body) => {
+    const r = await fetch('/__api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    const j = await r.json();
+    if (!r.ok || j.error || j.ok === false) throw new Error(j.error || '저장하지 못했습니다');
+    return j;
+  };
+  const flowOf = () => S.state.flows.find((f) => f.id === S.flow);
+  const stepOf = () => { for (const c of flowOf().chapters) for (const s of c.steps) if (s.id === S.step) return { c, s }; return {}; };
+
+  const mount = async () => {
+    const old = $('stage').firstChild; if (old) old.remove();
+    const el = document.createElement('div');
+    el.className = 'ipd-player'; el.dataset.flow = `/flows/${S.flow}.json?t=${Date.now()}`;
+    $('stage').append(el);
+    await window.IPD.mount(el);
+    S.player = el.__ipd;
+    if (S.step && S.player.steps.has(S.step)) S.player.go(S.step, false);
+  };
+  const renderList = () => {
+    const nav = $('list'); nav.textContent = '';
+    for (const c of flowOf().chapters) {
+      const h = document.createElement('h3'); h.textContent = c.name; nav.append(h);
+      let n = 0;
+      for (const s of c.steps) {
+        if (s.clip) continue;
+        const b = document.createElement('button');
+        b.className = s.id === S.step ? 'on' : '';
+        b.innerHTML = `<span class="n">${++n}</span><span class="t"></span><span class="k">${s.press ? '누를 곳' : ''}</span>`;
+        b.querySelector('.t').textContent = s.say.replace(/\n/g, ' ');
+        b.onclick = () => pick(s.id);
+        nav.append(b);
+      }
+    }
+  };
+  const seg = (id, v) => [...$(id).children].forEach((b) => b.classList.toggle('on', b.dataset.v === String(v)));
+  const renderCount = () => {
+    const lines = $('say').value.split('\n');
+    $('count').innerHTML = lines.map((l) => { const n = [...l].length; return `<span class="${n > 21 ? 'over' : ''}">${n}자</span>`; }).join(' · ') + (lines.length > 3 ? ' · <span class="over">줄이 많습니다</span>' : '');
+  };
+  const renderPanel = () => {
+    const { c, s } = stepOf();
+    $('stepBox').hidden = !s; $('chBox').hidden = !c;
+    if (!s) return;
+    $('stepTitle').textContent = `${c.name} · ${s.press ? '누를 곳 단계' : '설명 단계'}`;
+    $('say').value = s.say; renderCount();
+    seg('dir', s.dir); seg('zoom', s.zoom === true ? 1.5 : (s.zoom || 0));
+    $('unpin').disabled = !s.pinned; $('del').disabled = s.press;
+    $('target').innerHTML = (s.target && !s.targets.some((t) => t.key === s.target) ? `<option value="">${s.target}</option>` : (s.target ? '' : '<option value="">(직접 정한 자리)</option>')) + s.targets.map((t) => `<option value="${t.key}">${t.key}${t.text ? ' · ' + t.text.replace(/</g, '&lt;') : ''}</option>`).join(''); $('target').value = s.target && s.targets.some((t) => t.key === s.target) ? s.target : '';
+    $('stepNote').textContent = '화면 자체를 바꾸려면 다시 찍어야 합니다(화면은 앞뒤 영상과 이어져 있습니다). 그건 말로 시키세요. ' + (s.pinned ? '핀을 손으로 옮긴 단계입니다. 다시 찍어도 이 자리에 둡니다.' : '핀 자리는 찍을 때 읽은 요소 위치에서 자동으로 잡습니다.');
+    $('why').value = c.why; $('closing').value = c.closing;
+  };
+  const renderTheme = () => {
+    $('accent').value = S.state.theme.accent; $('surface').value = S.state.theme.surface;
+    const box = $('cands'); box.textContent = '';
+    const cs = S.state.colors?.candidates || [];
+    if (!cs.length) return;
+    const l = document.createElement('label'); l.textContent = '제품 화면에서 뽑은 색'; box.append(l);
+    const sw = document.createElement('div'); sw.className = 'sw';
+    cs.slice(0, 8).forEach((c) => { const b = document.createElement('button'); b.style.background = c.hex; b.title = `${c.hex} · ${c.from}`; b.setAttribute('aria-label', c.hex); b.onclick = () => saveTheme({ accent: c.hex }); sw.append(b); });
+    box.append(sw);
+  };
+  const renderWarn = () => {
+    const w = S.state.warn || [];
+    $('warn').hidden = !w.length;
+    $('warn').innerHTML = w.length ? `<b>문구·구성에서 확인할 것 ${w.length}건</b><ul>${w.map((x) => `<li>${x.replace(/</g, '&lt;')}</li>`).join('')}</ul>` : '';
+  };
+  const pick = (id) => { S.step = id; if (S.player?.steps.has(id)) S.player.go(id, false); renderList(); renderPanel(); };
+  const reload = async (keep) => {
+    S.state = await api('state');
+    if (!S.flow || !flowOf()) S.flow = S.state.flows[0].id;
+    if (keep) S.step = keep;
+    if (!stepOf().s) S.step = flowOf().chapters[0].steps.find((s) => !s.clip)?.id;
+    $('pname').textContent = `${S.state.product.name || ''} 쇼케이스 다듬기`;
+    $('flowSel').innerHTML = S.state.flows.map((f) => `<option value="${f.id}">${f.title.replace(/</g, '&lt;')}</option>`).join(''); $('flowSel').value = S.flow;
+    renderList(); renderPanel(); renderTheme(); renderWarn();
+    await mount();
+  };
+  const save = async (path, body, keep) => {
+    status('저장하는 중');
+    try { const r = await api(path, body); await reload(r.id || keep || S.step); status('저장했습니다'); }
+    catch (e) { status(e.message, true); }
+  };
+  const saveStep = (patch) => save('step', { flow: S.flow, id: S.step, ...patch });
+  const saveTheme = (t) => save('theme', t);
+
+  let timer;
+  $('say').addEventListener('input', () => { renderCount(); clearTimeout(timer); timer = setTimeout(() => saveStep({ say: $('say').value }), 700); });
+  $('dir').addEventListener('click', (e) => e.target.dataset.v && saveStep({ dir: e.target.dataset.v }));
+  $('zoom').addEventListener('click', (e) => e.target.dataset.v != null && saveStep({ zoom: Number(e.target.dataset.v) || false }));
+  $('unpin').onclick = () => saveStep({ pin: null });
+  $('target').addEventListener('change', () => $('target').value && saveStep({ target: $('target').value }));
+  $('add').onclick = () => save('add', { flow: S.flow, id: S.step });
+  $('up').onclick = () => save('move', { flow: S.flow, id: S.step, by: -1 });
+  $('down').onclick = () => save('move', { flow: S.flow, id: S.step, by: 1 });
+  $('del').onclick = () => { if ($('del').dataset.sure !== S.step) { $('del').dataset.sure = S.step; $('del').textContent = '한 번 더 누르면 지웁니다'; return; } $('del').textContent = '이 단계 지우기'; delete $('del').dataset.sure; save('remove', { flow: S.flow, id: S.step }, null); };
+  $('saveCh').onclick = () => save('chapter', { flow: S.flow, index: stepOf().c.index, why: $('why').value, closing: $('closing').value });
+  $('accent').addEventListener('change', () => saveTheme({ accent: $('accent').value }));
+  $('surface').addEventListener('change', () => saveTheme({ surface: $('surface').value }));
+  $('flowSel').addEventListener('change', async () => { S.flow = $('flowSel').value; S.step = null; await reload(); });
+  // 핀 옮기기: 켜고 화면을 한 번 누르면 그 자리가 핀 위치가 된다(확대된 화면에서도 그림 기준 좌표로 바꿔 저장한다)
+  const placing = (on) => { S.placing = on; $('stage').classList.toggle('placing', on); $('place').classList.toggle('primary', on); $('place').textContent = on ? '옮길 자리를 누르세요 (취소: Esc)' : '화면을 눌러 핀 옮기기'; };
+  $('place').onclick = () => placing(!S.placing);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.placing) placing(false); });
+  $('stage').addEventListener('click', (e) => {
+    if (!S.placing) return;
+    const layer = $('stage').querySelector('.ipd-hotspots'); if (!layer) return;
+    const r = layer.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    placing(false);
+    if (x > 0 && x < 1 && y > 0 && y < 1) saveStep({ pin: [x, y] });
+  });
+  reload().then(() => status('준비됐습니다')).catch((e) => status(e.message, true));
+})();
+</script>
+</body>
+</html>

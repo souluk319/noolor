@@ -1,0 +1,40 @@
+{
+  "size": {
+    "width": 1568,
+    "height": 782
+  },
+  "capturedAt": "2026-12-15T00:47:35.979Z",
+  "shots": {
+    "01-order": {
+      "del": {
+        "x": 0.2892,
+        "y": 0.6445,
+        "left": 0.262,
+        "right": 0.3165,
+        "top": 0.6208,
+        "bottom": 0.6682,
+        "text": "주문 삭제",
+        "tight": {
+          "x": 0.2716,
+          "y": 0.6311,
+          "w": 0.0354,
+          "h": 0.0256
+        }
+      }
+    }
+  },
+  "pages": {
+    "01-order": "/order.html"
+  },
+  "clips": {},
+  "notes": {
+    "clip:v02-recount": "화면 변화가 없어 영상을 만들지 않음"
+  },
+  "failed": [
+    "v01-delete: 읽기 전용 잠금: '주문 삭제' 는 누르지 않습니다. 화면을 열기만 하는 버튼이면 이 단계에 allow: \"사유\" 를 적으세요"
+  ],
+  "overrides": [],
+  "blocked": [
+    "POST http://localhost:4391/api/recount"
+  ]
+}

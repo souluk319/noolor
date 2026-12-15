@@ -1,0 +1,108 @@
+// 에디터가 부르는 저장 기능. 고친 것은 showcase.json 한 곳에 들어가고 바로 다시 엮인다.
+// 그래서 나중에 다시 찍거나 에이전트가 다시 엮어도 사람이 고친 문구·핀 위치·색이 남는다.
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { build } from './build.mjs';
+import { loadShowcase, readRaw, saveShowcase } from './lib.mjs';
+
+export const editorApi = (dirArg) => {
+  let backedUp = false;
+  const open = () => { const sc = loadShowcase(dirArg); return { sc, raw: readRaw(sc) }; };
+  const commit = (sc, raw) => {
+    if (!backedUp) {   // 이번에 처음 고칠 때 원래 파일을 한 번 남겨 둔다
+      const dir = join(sc.work, 'backup'); mkdirSync(dir, { recursive: true });
+      copyFileSync(sc.file, join(dir, `showcase-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`));
+      backedUp = true;
+    }
+    saveShowcase(sc, raw);
+    try { const o = build(dirArg); return { ok: true, warn: o.warn }; } catch (e) { return { ok: false, error: e.message }; }
+  };
+  const find = (raw, flow, id) => {
+    const f = raw.flows.find((x) => x.id === flow); if (!f) throw new Error('없는 주제: ' + flow);
+    const m = /^c(\d+)-(\d+)$/.exec(id); if (!m) throw new Error('고칠 수 없는 단계: ' + id);
+    const ch = f.chapters[Number(m[1])], k = Number(m[2]) - 1, st = ch?.steps[k];
+    if (!st || st.clip) throw new Error('고칠 수 없는 단계: ' + id);
+    return { f, ch, k, st };
+  };
+  // 그 화면을 찍을 때 위치를 읽어 둔 요소들(핀이 가리킬 수 있는 곳)
+  const targetsOf = (sc, set, shot) => {
+    try { const m = JSON.parse(readFileSync(join(sc.dir, 'assets', set, 'meta.json'), 'utf8')).shots[shot] || {}; return Object.entries(m).filter(([, v]) => v).map(([k, v]) => ({ key: k, text: (v.text || '').slice(0, 24) })); } catch { return []; }
+  };
+  const targetName = (at) => String(Array.isArray(at) ? at[0] : at || '').replace(/~$/, '');
+  return {
+    'GET /__api/state': () => {
+      const { sc, raw } = open();
+      const themeFile = join(sc.work, 'theme.json');
+      let warn = [];
+      try { warn = build(dirArg).warn; } catch (e) { warn = ['엮기 실패: ' + e.message]; }
+      return {
+        product: raw.product, theme: { ...sc.cfg.theme }, viewport: sc.cfg.browser.viewport, warn,
+        colors: existsSync(themeFile) ? JSON.parse(readFileSync(themeFile, 'utf8')) : null,
+        flows: raw.flows.map((f) => ({
+          id: f.id, title: f.title, subtitle: f.subtitle,
+          chapters: f.chapters.map((c, i) => ({
+            index: i, name: c.name, why: c.why || c.desc || '', closing: c.closing || '',
+            steps: c.steps.map((s, k) => (s.clip ? { id: `c${i}-${k + 1}`, clip: s.clip, play: !!s.play } : { id: `c${i}-${k + 1}`, say: s.say, dir: s.dir || 'right', zoom: s.zoom || false, press: !!s.press, pinned: !!s.pin, shot: s.shot, target: typeof targetName(s.at) === 'string' && !/^\d/.test(targetName(s.at)) ? targetName(s.at) : '', targets: targetsOf(sc, s.set || c.set, s.shot) })),
+          })),
+        })),
+      };
+    },
+    'POST /__api/step': (u, b) => {
+      const { sc, raw } = open();
+      const { st } = find(raw, b.flow, b.id);
+      if (typeof b.say === 'string') st.say = b.say.replace(/\r/g, '').trim();
+      if (['right', 'left', 'top', 'bottom'].includes(b.dir)) st.dir = b.dir;
+      if ('zoom' in b) { if (b.zoom) st.zoom = typeof b.zoom === 'number' ? Math.max(1.1, Math.min(2.2, b.zoom)) : true; else delete st.zoom; }
+      if ('pin' in b) { if (Array.isArray(b.pin)) st.pin = b.pin.map((n) => Math.round(Math.max(0.01, Math.min(0.99, n)) * 10000) / 10000); else delete st.pin; }
+      // 가리킬 요소를 바꾼다: 찍을 때 읽어 둔 요소 가운데서만 고른다. 손으로 옮긴 핀 자리는 지운다
+      if (typeof b.target === 'string') {
+        const { ch } = find(raw, b.flow, b.id);
+        if (!targetsOf(sc, st.set || ch.set, st.shot).some((t) => t.key === b.target)) throw new Error('그 화면에서 위치를 읽어 둔 요소가 아닙니다: ' + b.target);
+        st.at = st.press ? b.target : [b.target + '~', 'r', 0.012]; delete st.pin;
+      }
+      return commit(sc, raw);
+    },
+    // 같은 화면을 설명하는 단계를 하나 더 넣는다(지금 단계 바로 뒤). 화면이 넘어가는 순서는 그대로다
+    'POST /__api/add': (u, b) => {
+      const { sc, raw } = open();
+      const { ch, k, st } = find(raw, b.flow, b.id);
+      const at = Array.isArray(st.at) ? [...st.at] : st.at;
+      const fresh = { shot: st.shot, ...(st.set ? { set: st.set } : {}), at, dir: st.dir || 'right', say: '여기에 설명을\n적어 주세요.', ...(st.zoom ? { zoom: st.zoom } : {}) };
+      // 누를 곳 단계 뒤에는 영상이 오므로, 그때는 앞에 넣는다
+      const j = st.press ? k : k + 1;
+      ch.steps.splice(j, 0, fresh);
+      return { ...commit(sc, raw), id: `${b.id.split('-')[0]}-${j + 1}` };
+    },
+    'POST /__api/chapter': (u, b) => {
+      const { sc, raw } = open();
+      const c = raw.flows.find((x) => x.id === b.flow)?.chapters[b.index]; if (!c) throw new Error('없는 챕터');
+      if (typeof b.why === 'string') c.why = b.why.trim();
+      if (typeof b.closing === 'string') c.closing = b.closing.trim();
+      return commit(sc, raw);
+    },
+    // 같은 화면을 설명하는 이웃 단계끼리만 순서를 바꾼다(화면이 다른 단계는 영상과 엮여 있어 순서를 바꾸면 흐름이 깨진다)
+    'POST /__api/move': (u, b) => {
+      const { sc, raw } = open();
+      const { ch, k, st } = find(raw, b.flow, b.id);
+      const j = k + (b.by < 0 ? -1 : 1), other = ch.steps[j];
+      if (!other || other.clip || other.shot !== st.shot || other.press || st.press) throw new Error('같은 화면을 설명하는 이웃 단계끼리만 순서를 바꿀 수 있습니다');
+      [ch.steps[k], ch.steps[j]] = [other, st];
+      return { ...commit(sc, raw), id: `${b.id.split('-')[0]}-${j + 1}` };
+    },
+    'POST /__api/remove': (u, b) => {
+      const { sc, raw } = open();
+      const { ch, k, st } = find(raw, b.flow, b.id);
+      if (st.press) throw new Error('누를 곳 단계는 지울 수 없습니다(다음 화면으로 넘어가는 단계입니다)');
+      ch.steps.splice(k, 1);
+      return commit(sc, raw);
+    },
+    'POST /__api/theme': (u, b) => {
+      const { sc, raw } = open();
+      const hex = (v) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v.toLowerCase() : null);
+      raw.theme = { ...(raw.theme || {}) };
+      if (hex(b.accent)) { raw.theme.accent = hex(b.accent); raw.theme.highlight = hex(b.accent); }
+      if (hex(b.surface)) raw.theme.surface = hex(b.surface);
+      return commit(sc, raw);
+    },
+  };
+};

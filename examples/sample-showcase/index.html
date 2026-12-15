@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parcel Desk 살펴보기</title>
+<link rel="stylesheet" href="player/player.css">
+<style>
+  body { margin: 0; font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif; color: #111; background: #fff; }
+  main { max-width: 1368px; margin: 0 auto; padding: 56px 24px 96px; }
+  h1 { margin: 0 0 40px; font-size: 30px; font-weight: 500; letter-spacing: -0.02em; }
+  .ipd-tabs { --ipd-tab-count: 1; }
+  .ipd-panels { aspect-ratio: 1568 / 782; }
+</style>
+</head>
+<body>
+<!-- 미리보기 페이지. 실제 사이트에는 embed 도구가 필요한 파일만 골라 넣는다 -->
+<main>
+  <h1>Parcel Desk 살펴보기</h1>
+  <section class="ipd-shell">
+    <ul class="ipd-tabs" role="tablist">
+      <li><button class="ipd-tab" role="tab"><span class="txt"><strong>배송 지연</strong><span>지연된 주문을 찾아 이유를 확인하는 과정을 직접 눌러보세요.</span></span></button></li>
+    </ul>
+    <div class="ipd-panels">
+      <div class="ipd-panel"><div class="ipd-player" data-flow="flows/delay.json"></div></div>
+    </div>
+  </section>
+</main>
+<script src="player/player.js"></script>
+</body>
+</html>

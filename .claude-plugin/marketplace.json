@@ -1,0 +1,8 @@
+{
+  "name": "cywell-tools",
+  "description": "Cywell 도구 모음",
+  "owner": { "name": "Cywell" },
+  "plugins": [
+    { "name": "productshow", "source": "./", "description": "제품 주소를 주면 눌러 보는 쇼케이스 섹션을 만든다" }
+  ]
+}

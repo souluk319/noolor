@@ -1,0 +1,151 @@
+# showcase.json 쓰는 법
+
+쇼케이스 폴더 하나에 `showcase.json` 하나가 있다. 에이전트는 이 파일을 쓰고, 도구는 이 파일대로 움직인다.
+사람이 에디터에서 고친 것도 이 파일에 들어간다. 그래서 **통째로 새로 쓰지 말고 필요한 곳만 고친다.**
+
+```
+<쇼케이스 폴더>/
+  showcase.json     설정 + 찍을 순서(sets) + 단계(flows)
+  .env              테스트 계정 (도구만 읽는다. 값을 대화·문서에 적지 않는다)
+  assets/<세트>/    찍은 정지 화면(.jpg), 영상(.mp4), 요소 위치(meta.json)   ← capture 가 만든다
+  flows/<주제>.json 재생 파일                                               ← build 가 만든다
+  player/           재생기 두 파일                                          ← build 가 맞춰 둔다
+  index.html        미리보기 페이지 (없을 때만 만든다)
+  embed.html        액자 방식으로 넣을 때 쓰는 한 장짜리
+  .work/            작업 기록: 둘러보기 결과, 점검 기록, 확인용 사진, 백업 (공개하지 않는다)
+```
+
+## 1. 맨 위 설정
+
+```jsonc
+{
+  "product": {
+    "name": "제품 이름",
+    "url": "https://staging.example.com",
+    "environment": "staging",            // staging | demo | production. 사람에게 확인받은 값
+    "hostMustMatch": "\\.staging\\.",    // 선택. 이 정규식에 안 맞는 주소면 찍지 않는다
+    "audience": "누가 보는가"
+  },
+  "browser": { "viewport": { "width": 1568, "height": 782 }, "dpr": 2, "locale": "ko-KR", "timezone": "Asia/Seoul", "colorScheme": "light",
+               "storage": { "theme": "light" } },                  // 선택. 미리 넣어 둘 localStorage 값
+  "login": { "path": "/", "userEnv": "DEMO_ID", "passEnv": "DEMO_PASS",   // .env 안의 변수 이름. 로그인이 없는 제품이면 login 을 통째로 뺀다
+             "submit": { "role": "button", "name": "로그인", "exact": true },  // 선택. 없으면 제출 버튼을 찾는다
+             "done": "nav a[href='/home']" },                              // 로그인이 끝났음을 알려 주는 요소
+  "app": { "ready": "nav", "main": "main",                // ready: 화면 틀이 떴음을 알려 주는 요소. main: 본문(스크롤되는 상자)
+           "loadingText": "불러오는 중|Loading" },          // 이 글자가 보이는 동안은 찍지 않는다
+  "mask": [ ["홍길동", "g", "데모 사용자"] ],               // 화면의 글자를 찍기 전에 바꿔 놓는다: [정규식, 플래그, 바꿀 말]. 이메일은 자동으로 바뀐다
+  "maskCss": [ [".user-name", "데모 사용자"], ["img.avatar", "blur"] ],  // 이름을 미리 알 수 없는 곳은 선택자로 집어 통째로 바꾼다. "blur" 는 흐리게
+  "sensitive": ["고객사이름"],                             // 점검 때 화면과 문구에서 찾을 금지어
+  "readonly": { "postPolicy": "block", "allowPost": ["/api/search$"] },   // 조회에 POST 를 쓰는 제품이면 그 주소만 열어 준다
+  "theme": { "accent": "#12a58c", "surface": "#16181d", "highlight": "#12a58c" },
+  "cta": { "label": "도입 문의하기", "href": "https://…" },   // 선택. 챕터 목록 맨 아래 버튼
+  "home": { "background": "세트/화면이름" },                 // 선택. 첫 화면 배경
+  "labels": { "outro": "마지막 챕터 마무리 화면의 한 줄" }
+}
+```
+
+## 2. 요소를 가리키는 법 (위치 지정)
+
+찍을 때 누를 곳과 위치를 읽을 곳을 이렇게 적는다. 위에서 몇 번째가 아니라 **이름·글자·주소**로 가리킨다.
+
+| 적는 법 | 뜻 |
+|---|---|
+| `"main h1"` | CSS 선택자 |
+| `{ "menu": "/firewall" }` | 그 주소로 가는 메뉴 링크 |
+| `{ "role": "button", "name": "필터" }` | 역할과 이름. `"exact": true` 면 이름이 똑같아야 한다 |
+| `{ "text": "보호 규칙" }` | 그 글자가 적힌 요소. 기본은 똑같은 글자, `"exact": false` 면 포함 |
+| `{ "placeholder": "검색" }` | 입력 칸의 안내 글자 |
+| `{ "css": "tbody tr", "hasText": "차단", "nth": 0 }` | 선택자 + 조건 |
+| `{ "row": "hit", "css": "td:nth-child(2)" }` | `pick` 으로 고른 행 안에서 |
+
+덧붙이는 것: `"in": "main"` (본문 안에서만), `"in": "css"` (그 안에서만), `"within": { 다른 위치 지정 }` (그 요소 안에서), `"re": true` (name·text·hasText 를 정규식으로), `"nth"`, `"last"`.
+
+## 3. 찍을 순서 (sets)
+
+세트 하나 = 한 번에 이어서 찍는 화면 묶음. 결과는 `assets/<세트 이름>/` 에 들어간다.
+
+```jsonc
+"sets": { "fw": { "steps": [
+  { "do": "open", "path": "/", "settle": 3000 },
+  { "do": "shot", "name": "01-dashboard", "targets": { "menu": { "menu": "/firewall" } } },
+  { "do": "clip", "name": "v01-open", "actions": [ { "do": "click", "at": { "menu": "/firewall" }, "waitUrl": "**/firewall**" } ] },
+  { "do": "shot", "name": "02-top", "targets": { "card": "a.kpi", "title": { "text": "최근 위반", "exact": false, "in": "main" } } },
+  { "do": "pick", "as": "hit", "rows": { "css": "tbody tr", "in": "main" }, "key": "td:nth-child(2) a",
+    "where": [ { "has": "차단", "not": "test" }, { "has": "차단" } ] },
+  { "do": "clip", "name": "v02-row", "actions": [ { "do": "scroll", "at": { "row": "hit" }, "pad": 90 } ] },
+  { "do": "shot", "name": "03-row", "targets": { "row": { "row": "hit" }, "reason": { "row": "hit", "css": "td:nth-child(7)" } } }
+] } }
+```
+
+| do | 하는 일 | 주요 값 |
+|---|---|---|
+| `open` | 그 주소로 간다 | `path`, `settle`(기다릴 ms) |
+| `shot` | 정지 화면을 찍고 `targets` 의 요소 위치를 읽는다. 로딩이 끝날 때까지 기다린다 | `name`(NN-이름), `targets`{이름: 위치 지정} |
+| `clip` | `actions` 를 하는 동안의 화면 변화를 영상으로 남긴다. 영상은 데이터가 다 뜬 화면에서 끝난다 | `name`(vNN-이름), `actions`, `max`(초) |
+| `pick` | 목록에서 조건에 맞는 행을 골라 이름을 붙인다 | `as`, `rows`, `where`{has, not, cols}, `key`(행 안 링크) |
+| `note` | 화면의 글자를 meta.json 에 적어 둔다(문구를 쓸 때 참고) | `key`, `at` |
+| `click` | 누른다 | `at`, `waitUrl`(`re:` 로 시작하면 정규식), `navigates`, `waitFor`, `settle`, `allow`, `optional`(있을 때만) |
+| `scroll` | 일정한 곡선으로 스크롤한다 | `at`(그 요소가 보이게) 또는 `top`, `pad`, `ms` |
+| `type` | 검색창에 글자를 친다 | `at`, `text`, `enter` |
+| `key` | Escape·Tab·화살표만 | `key` |
+| `wait` | 기다린다 | `for`(요소), `ready`(로딩 끝), `ms` |
+| `reveal` | 화면 밖에 있는 요소(긴 메뉴의 아래쪽)를 보이게 스크롤한다 | `at` |
+| `grab` | 목록에서 글자를 읽어 이름을 붙인다. `type` 의 `text` 에서 `{이름}` 으로 쓴다(검색어를 화면에 실제로 있는 값으로 넣을 때) | `as`, `rows`, `col`, `match`(정규식), `from` |
+| `check` | 찍기 전에 화면을 확인한다. 안 맞으면 그 단계를 실패로 남긴다(예: 사람 이름이 나오는 칸이 있으면 찍지 않기) | `at`, `notText`, `hasText`, `why` |
+
+**규칙**
+
+- `clip` 의 첫 장면은 바로 앞 `shot` 과, 마지막 장면은 바로 뒤 `shot` 과 같은 화면이어야 한다. 그래서 순서는 늘 `shot → clip → shot` 이다. clip 밖에서 화면을 바꾸지 않는다
+- 화면이 넘어가는 영상은 3.2초를 넘으면 기다린 구간을 빨리 감는다. 글자를 치는 영상은 그대로 둔다
+- `pick` 의 `where` 는 여러 개를 적을 수 있다. 앞의 조건부터 찾고 없으면 다음 조건으로 넘어간다
+- `targets` 에는 말풍선으로 가리킬 요소를 넉넉히 넣는다. 나중에 필요해지면 다시 찍어야 한다
+
+**읽기 전용 잠금** — 도구가 강제한다
+
+- 로그인 뒤에는 GET 요청만 나간다. PUT·PATCH·DELETE 는 항상 막고, POST 는 `readonly.allowPost` 에 적은 주소만 나간다. 막은 요청은 결과에 적힌다
+- 저장·삭제·승인·추가·내보내기처럼 무언가를 바꾸는 이름의 버튼은 누르지 않는다. **화면을 열기만 하는** 버튼(예: '규칙 추가'가 입력 폼을 여는 경우)은 그 단계에 `"allow": "폼을 열기만 한다. 저장은 누르지 않는다"` 처럼 사유를 적어야 눌린다. 사유는 결과에 남는다
+- 같은 사이트 안의 주소로 가는 링크(메뉴 등)는 이름에 '승인' 같은 말이 있어도 눌린다. 이동일 뿐이고, 바꾸는 요청은 요청 잠금이 막는다. 로그아웃·삭제 이름의 링크는 막는다
+- 글자는 검색창에만 넣는다. 다른 입력 칸은 `allow` 가 있어야 한다
+- `allow` 를 쓰기 전에 그 버튼이 정말 열기만 하는지 화면에서 확인한다. 애매하면 누르지 않는다
+
+## 4. 단계 (flows)
+
+```jsonc
+"flows": [ {
+  "id": "firewall", "title": "첫 화면 제목", "subtitle": "첫 화면 한 줄", "tab": "탭 이름", "tabNote": "탭 설명",
+  "chapters": [ {
+    "name": "방화벽", "set": "fw", "intro": "02-top", "end": "05-verdict",     // intro·end: 제목 화면과 마무리 화면의 배경
+    "why": "제목 화면의 한 줄(왜 필요한가)", "start": "방화벽 눌러 보기",
+    "closing": "마무리 화면의 한 줄", "nextLabel": "다음 챕터 버튼 글자",
+    "steps": [
+      { "shot": "01-dashboard", "at": ["menu", "r", -0.02], "dir": "right", "say": "왼쪽 메뉴에서\n'방화벽'을 엽니다.", "zoom": true, "press": true },
+      { "clip": "v01-open" },
+      { "shot": "02-top", "at": ["title", "c", 0.012, 0.09], "dir": "bottom", "say": "지난 7일 동안\n몇 건을 막았는지\n먼저 봅니다.", "zoom": true },
+      { "shot": "02-top", "at": "search", "dir": "bottom", "say": "…", "press": true },
+      { "clip": "v02-search", "play": true }
+    ]
+  } ]
+} ]
+```
+
+| 값 | 뜻 |
+|---|---|
+| `shot` | 그 단계의 화면(세트 안의 정지 화면 이름). 다른 세트면 `"set"` 을 같이 적는다 |
+| `at` | 핀 자리. `"요소"` 또는 `[요소, 기준, x 보정, y 보정]`. 기준: `c` 가운데, `l` 왼쪽, `r` 오른쪽, `t` 위, `b` 아래. 보정은 화면 대비 비율(0.01 = 화면 폭의 1%) |
+| `at` 의 요소 이름 끝에 `~` | 요소 상자 대신 **그 안의 글자 자리**를 쓴다. 줄 전체 폭을 차지하는 제목·문장의 글자 끝을 가리킬 때: `["sentence~", "r", 0.014]` |
+| `dir` | 말풍선이 붙는 쪽: `right` `bottom` `left` `top` |
+| `say` | 말풍선 문구. `\n` 으로 줄을 나눈다 |
+| `zoom` | `true`(1.5배) 또는 숫자(1.4~1.8) |
+| `press` | 누를 곳 단계. 그 요소 위에 옅은 배경이 깔리고 핀이 숨을 쉰다. `"box": "다른요소"` 로 배경을 깔 요소를 바꾸거나 `"box": false` 로 끈다 |
+| `pin` | `[x, y]`. 사람이 에디터에서 핀을 옮긴 자리다. **지우지 않는다** |
+| `clip` | 화면이 넘어가는 영상. `"play": true` 면 눌러서 보는 시연 영상이고, 바로 앞 단계가 재생 버튼이 된다 |
+
+**핀 자리는 도구가 잡는다**: 누를 곳 단계에서 요소 가운데를 가리키면(보정 없이), 넓은 요소는 말풍선 쪽 가장자리 안쪽에, 작은 버튼은 가장자리 바로 바깥에 핀이 놓인다. 설명 단계는 `at` 의 기준과 보정으로 글자 옆에 둔다. 좌표를 눈대중으로 적지 않는다.
+
+## 5. 도구 순서
+
+`init` → (.env 에 계정) → `explore` → 구성안을 사람에게 확인 → sets 작성 → `capture` → 찍힌 화면을 직접 열어 봄 → flows 작성 → `theme` → `build` → `check --quick` 과 `shots` 로 고치기 → `check` 전체 → `editor` 로 사람에게 보여 줌 → `embed`
+
+## 민감 정보 검출
+
+점검과 둘러보기는 화면 글자에서 이메일, 내부 IP, 키·토큰, **서버·노드 이름 꼴**(`db02`, `Server34`, `web-01`, `*.internal` 등)을 찾는다. 걸리면 `mask` 정규식으로 가리고 다시 찍는다. 살펴보니 서버 이름이 아니면(패키지 이름 등) `"sensitiveAllow": ["그 글자"]` 에 적는다. 사람 이름·고객사 이름은 꼴로 알 수 없으니 `sensitive` 에 적어 둔다.

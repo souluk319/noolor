@@ -1,0 +1,324 @@
+{
+  "version": 1,
+  "product": {
+    "name": "Parcel Desk",
+    "url": "http://localhost:4391",
+    "environment": "demo",
+    "audience": "배송 운영 담당자"
+  },
+  "browser": {
+    "viewport": {
+      "width": 1568,
+      "height": 782
+    },
+    "dpr": 2,
+    "locale": "ko-KR",
+    "timezone": "Asia/Seoul",
+    "colorScheme": "light"
+  },
+  "login": {
+    "path": "/",
+    "userEnv": "PD_ID",
+    "passEnv": "PD_PASS",
+    "done": "nav"
+  },
+  "app": {
+    "ready": "nav",
+    "main": "main"
+  },
+  "mask": [
+    [
+      "김민수",
+      "g",
+      "데모 사용자"
+    ]
+  ],
+  "sensitive": [
+    "김민수"
+  ],
+  "theme": {
+    "accent": "#645ce8",
+    "surface": "#16181d",
+    "highlight": "#645ce8"
+  },
+  "sets": {
+    "delay": {
+      "steps": [
+        {
+          "do": "open",
+          "path": "/"
+        },
+        {
+          "do": "shot",
+          "name": "01-home",
+          "targets": {
+            "lateCard": "a.kpi.late",
+            "lateNum": "a.kpi.late b",
+            "reasons": {
+              "text": "지연 사유"
+            }
+          }
+        },
+        {
+          "do": "clip",
+          "name": "v01-open-late",
+          "actions": [
+            {
+              "do": "click",
+              "at": "a.kpi.late",
+              "waitUrl": "**/orders.html**"
+            }
+          ]
+        },
+        {
+          "do": "pick",
+          "as": "hit",
+          "rows": {
+            "css": "tbody tr"
+          },
+          "where": [
+            {
+              "has": "주소 확인 필요"
+            },
+            {
+              "has": "지연"
+            }
+          ],
+          "key": "td a"
+        },
+        {
+          "do": "shot",
+          "name": "02-late",
+          "targets": {
+            "rowLink": {
+              "row": "hit",
+              "css": "td a"
+            },
+            "rowReason": {
+              "row": "hit",
+              "css": "td:nth-child(5)"
+            },
+            "row": {
+              "row": "hit"
+            }
+          }
+        },
+        {
+          "do": "clip",
+          "name": "v02-open-order",
+          "actions": [
+            {
+              "do": "click",
+              "at": {
+                "row": "hit",
+                "css": "td a"
+              },
+              "waitUrl": "**/order.html**"
+            }
+          ]
+        },
+        {
+          "do": "shot",
+          "name": "03-order",
+          "targets": {
+            "reason": "#why .reason",
+            "stuck": "li.stuck",
+            "menuOrders": {
+              "menu": "/orders.html"
+            }
+          }
+        },
+        {
+          "do": "clip",
+          "name": "v03-back",
+          "actions": [
+            {
+              "do": "click",
+              "at": {
+                "menu": "/orders.html"
+              },
+              "waitUrl": "**/orders.html"
+            }
+          ]
+        },
+        {
+          "do": "shot",
+          "name": "04-orders",
+          "targets": {
+            "search": {
+              "placeholder": "주문번호 검색"
+            }
+          }
+        },
+        {
+          "do": "clip",
+          "name": "v04-search",
+          "actions": [
+            {
+              "do": "type",
+              "at": {
+                "placeholder": "주문번호 검색"
+              },
+              "text": "PD-1031"
+            }
+          ]
+        },
+        {
+          "do": "shot",
+          "name": "05-found",
+          "targets": {
+            "state": "tbody tr td:nth-child(4) .tag"
+          }
+        }
+      ]
+    },
+    "locks": {
+      "steps": [
+        {
+          "do": "open",
+          "path": "/order.html?id=PD-1042"
+        },
+        {
+          "do": "shot",
+          "name": "01-order",
+          "targets": {
+            "del": "#del"
+          }
+        },
+        {
+          "do": "clip",
+          "name": "v01-delete",
+          "actions": [
+            {
+              "do": "click",
+              "at": "#del"
+            }
+          ]
+        },
+        {
+          "do": "clip",
+          "name": "v02-recount",
+          "actions": [
+            {
+              "do": "click",
+              "at": "#recount"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "flows": [
+    {
+      "id": "delay",
+      "title": "늦는 배송을 먼저 압니다",
+      "subtitle": "지연된 주문을 찾아 이유를 확인하는 과정을 직접 눌러보세요.",
+      "tab": "배송 지연",
+      "chapters": [
+        {
+          "name": "지연 주문",
+          "set": "delay",
+          "intro": "01-home",
+          "end": "03-order",
+          "why": "고객이 묻기 전에\n어느 주문이 왜 늦는지 압니다.",
+          "start": "지연 주문 눌러 보기",
+          "closing": "늦는 이유가 주문마다 남습니다",
+          "steps": [
+            {
+              "shot": "01-home",
+              "at": [
+                "lateNum",
+                "r",
+                0.012
+              ],
+              "dir": "right",
+              "say": "약속한 날짜를 넘긴\n주문이 몇 건인지\n먼저 봅니다.",
+              "zoom": true
+            },
+            {
+              "shot": "01-home",
+              "at": "lateCard",
+              "dir": "bottom",
+              "say": "'지연 중'을 눌러\n늦는 주문만 봅니다.",
+              "press": true
+            },
+            {
+              "clip": "v01-open-late"
+            },
+            {
+              "shot": "02-late",
+              "at": [
+                "rowReason~",
+                "r",
+                0.012
+              ],
+              "dir": "bottom",
+              "say": "주문마다 왜 늦는지\n한 줄에 적혀 있습니다."
+            },
+            {
+              "shot": "02-late",
+              "at": "rowLink",
+              "dir": "right",
+              "say": "주문번호를 눌러\n자세한 이유를 봅니다.",
+              "press": true
+            },
+            {
+              "clip": "v02-open-order"
+            },
+            {
+              "shot": "03-order",
+              "at": [
+                "reason~",
+                "r",
+                0.014
+              ],
+              "dir": "right",
+              "say": "어디서 멈췄는지\n한 문장으로 알려 줍니다."
+            },
+            {
+              "shot": "03-order",
+              "at": [
+                "stuck~",
+                "r",
+                0.014
+              ],
+              "dir": "right",
+              "say": "멈춘 지 며칠인지도\n같이 보입니다."
+            },
+            {
+              "shot": "03-order",
+              "at": "menuOrders",
+              "dir": "right",
+              "say": "다시 '주문'으로 가서\n번호로 찾아봅니다.",
+              "press": true
+            },
+            {
+              "clip": "v03-back"
+            },
+            {
+              "shot": "04-orders",
+              "at": "search",
+              "dir": "bottom",
+              "say": "주문번호를 넣으면\n그 주문만 남습니다.",
+              "press": true
+            },
+            {
+              "clip": "v04-search",
+              "play": true
+            },
+            {
+              "shot": "05-found",
+              "at": [
+                "state",
+                "r",
+                0.012
+              ],
+              "dir": "right",
+              "say": "찾은 주문의 상태를\n바로 확인합니다."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "productshow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "제품 주소를 받아 눌러 보는 쇼케이스 섹션을 만드는 도구 (찍기·엮기·색·점검·에디터·페이지에 넣기)",
+  "scripts": {
+    "selftest": "node engine/selftest.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.66.0"
+  }
+}

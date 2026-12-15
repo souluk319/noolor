@@ -1,0 +1,228 @@
+// 모든 도구가 같이 쓰는 부분: 설정 읽기, 브라우저 열기, 로그인, 읽기 전용 잠금, 요소 찾기.
+// 쇼케이스 폴더 하나 = showcase.json + assets/ + flows/ + player/ (+ 작업 기록 폴더)
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, cpSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ENGINE = dirname(fileURLToPath(import.meta.url));
+export const ROOT = join(ENGINE, '..');
+export const q = (n) => Math.round(n * 10000) / 10000;
+export const say = (...a) => console.log(...a);
+
+export const hasFfmpeg = () => { try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; } };
+
+// ── 설정
+export const DEFAULTS = {
+  browser: { viewport: { width: 1568, height: 782 }, dpr: 2, locale: 'ko-KR', timezone: 'Asia/Seoul', colorScheme: 'light', storage: {} },
+  app: { ready: 'body', main: null, loading: [], loadingText: '불러오는 중|로딩 중|Loading' },
+  readonly: { postPolicy: 'block', allowPost: [], forbid: [] },
+  labels: { start: '시작하기', home: '처음으로', menuHome: '메인 화면', next: "다음은 '{name}'입니다.", outro: '' },
+  theme: { accent: '#12a58c', surface: '#16181d', highlight: '#12a58c' },
+  maskEmails: true,
+  mask: [], sensitive: [], sets: {}, flows: [],
+};
+export const loadShowcase = (dirArg) => {
+  const dir = resolve(dirArg || '.');
+  const file = join(dir, 'showcase.json');
+  if (!existsSync(file)) throw new Error(`showcase.json 이 없습니다: ${file}\n먼저 init 으로 쇼케이스 폴더를 만드세요.`);
+  const cfg = JSON.parse(readFileSync(file, 'utf8'));
+  for (const k of ['browser', 'app', 'readonly', 'labels', 'theme']) cfg[k] = { ...DEFAULTS[k], ...(cfg[k] || {}) };
+  for (const k of ['mask', 'sensitive', 'sets', 'flows']) cfg[k] ??= DEFAULTS[k];
+  cfg.maskEmails ??= true;
+  if (!cfg.product?.url) throw new Error('showcase.json 의 product.url 이 비어 있습니다');
+  const { width, height } = cfg.browser.viewport;
+  if (width % 2 || height % 2) throw new Error('창 크기는 가로·세로 모두 짝수여야 합니다(영상 규격)');
+  const work = resolve(dir, cfg.work || '.work');
+  mkdirSync(work, { recursive: true });
+  return { dir, file, cfg, work, base: cfg.product.url.replace(/\/+$/, '') };
+};
+export const saveShowcase = (sc, raw) => writeFileSync(sc.file, JSON.stringify(raw, null, 2) + '\n');
+export const readRaw = (sc) => JSON.parse(readFileSync(sc.file, 'utf8'));
+
+// .env 는 쇼케이스 폴더와 그 위 폴더 3단계까지 찾는다. 값은 어디에도 찍지 않는다
+export const loadEnv = (dir) => {
+  const env = {};
+  let d = resolve(dir);
+  for (let i = 0; i < 4; i++) {
+    const p = join(d, '.env');
+    if (existsSync(p)) {
+      for (const line of readFileSync(p, 'utf8').split(/\r?\n/)) {
+        const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+        if (m && !(m[1] in env)) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+      }
+    }
+    const up = dirname(d); if (up === d) break; d = up;
+  }
+  return env;
+};
+
+// 재생기 두 파일을 쇼케이스 폴더에 맞춰 둔다(도구에 든 것이 기준이다)
+export const syncPlayer = (dir) => {
+  mkdirSync(join(dir, 'player'), { recursive: true });
+  for (const f of ['player.js', 'player.css']) cpSync(join(ROOT, 'player', f), join(dir, 'player', f));
+};
+
+// ── 읽기 전용 잠금
+// 1) 요청 잠금: 로그인 뒤에는 GET 만 내보낸다. 바꾸는 요청(PUT·PATCH·DELETE)은 항상 막고, POST 는 설정에 따라 막는다
+// 2) 버튼 잠금: 저장·삭제·승인처럼 무언가를 바꾸는 이름의 버튼은 누르지 않는다
+export const FORBID = [
+  '저장', '삭제', '제거', '승인', '반려', '거부', '게시', '배포', '발행', '재스캔', '재시도', '재실행', '다시 실행', '동기화', '내보내기', '보내기', '전송',
+  '등록', '생성', '추가$', '적용', '초기화', '실행', '확정', '제출', '결제', '구매', '취소$', '로그아웃', '탈퇴', '업로드', '가져오기',
+  'save', 'delete', 'remove', 'approve', 'reject', 'publish', 'deploy', 'rescan', 'retry', 'sync', 'export', 'send', 'submit', 'create', '^add\\b', 'apply',
+  'reset', '^run\\b', 'confirm', 'pay', 'purchase', 'log ?out', 'sign ?out', 'upload', 'import',
+];
+export const forbidRe = (cfg) => new RegExp([...FORBID, ...(cfg.readonly.forbid || [])].join('|'), 'i');
+
+export const openBrowser = async (sc, { dpr, record } = {}) => {
+  const { chromium } = await import('playwright');
+  const b = sc.cfg.browser;
+  const browser = await chromium.launch({ headless: true });
+  const ctx = await browser.newContext({
+    viewport: b.viewport, deviceScaleFactor: dpr ?? b.dpr, colorScheme: b.colorScheme, locale: b.locale, timezoneId: b.timezone,
+    // 사람이 직접 로그인해 둔 상태가 있으면 그것으로 연다(engine/session.mjs). 그러면 계정을 넣는 단계를 건너뛴다
+    ...(existsSync(join(sc.work, 'session.json')) ? { storageState: join(sc.work, 'session.json') } : {}),
+  });
+  // 화면에 나오면 안 되는 글자를 데모용으로 바꿔 놓는다(찍기 전에 화면에서 바꾼다)
+  const rules = [...sc.cfg.mask];
+  if (sc.cfg.maskEmails) rules.push(['[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)*\\.[a-z]{2,}', 'gi', 'user@example.com']);
+  await ctx.addInitScript(({ rules, storage, css }) => {
+    try { for (const [k, v] of Object.entries(storage || {})) localStorage.setItem(k, v); } catch {}
+    const RULES = rules.map(([p, f, to]) => [new RegExp(p, f || 'g'), to]);
+    if (!RULES.length && !css.length) return;
+    // 자리로 가리기: 이름을 미리 알 수 없는 곳(목록의 사용자 이름, 프로필 사진)은 선택자로 집어 통째로 바꾼다. 바꿀 말이 "blur" 면 흐리게 한다
+    const maskCss = () => {
+      for (const [sel, to] of css) for (const e of document.querySelectorAll(sel)) {
+        if (to === 'blur') { if (e.style.filter !== 'blur(7px)') e.style.filter = 'blur(7px)'; }
+        else if (e.textContent !== to) e.textContent = to;
+      }
+    };
+    const mask = (rootNode) => {
+      maskCss();
+      const w = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = w.nextNode())) {
+        let t = n.nodeValue, changed = false;
+        for (const [re, to] of RULES) { const u = t.replace(re, to); if (u !== t) { t = u; changed = true; } }
+        if (changed) n.nodeValue = t;
+      }
+    };
+    const boot = () => {
+      mask(document.body);
+      new MutationObserver(() => mask(document.body)).observe(document.body, { childList: true, subtree: true, characterData: true });
+    };
+    if (document.body) boot(); else addEventListener('DOMContentLoaded', boot);
+  }, { rules, storage: b.storage, css: sc.cfg.maskCss || [] });
+
+  const guard = { loggingIn: false, blocked: [], posts: [] };
+  const allow = (sc.cfg.readonly.allowPost || []).map((p) => new RegExp(p));
+  await ctx.route('**/*', (route) => {
+    const req = route.request(), m = req.method();
+    if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS' || guard.loggingIn) return route.continue();
+    const u = req.url().split('?')[0];
+    if (m === 'POST') {
+      if (allow.some((re) => re.test(req.url())) || sc.cfg.readonly.postPolicy === 'log') { guard.posts.push(u); return route.continue(); }
+    }
+    guard.blocked.push(`${m} ${u}`);
+    return route.abort('blockedbyclient');
+  });
+  const page = await ctx.newPage();
+  return { browser, ctx, page, guard };
+};
+
+// 주소가 약속한 환경인지 확인한다(예: 스테이징에서만)
+export const checkHost = (sc) => {
+  const must = sc.cfg.product.hostMustMatch;
+  if (must && !new RegExp(must).test(sc.base)) throw new Error(`이 쇼케이스는 ${must} 에 맞는 주소에서만 찍습니다: ${sc.base}`);
+};
+
+// 로그인: 그 제품의 로그인 화면에만 테스트 계정을 넣는다. 값은 기록하지 않는다
+export const login = async (sc, s) => {
+  const { page, guard } = s, L = sc.cfg.login, A = sc.cfg.app;
+  checkHost(sc);
+  await page.goto(sc.base + (L?.path || '/'));
+  if (!L) { await page.waitForSelector(A.ready, { timeout: 30000, state: A.ready === 'body' ? 'attached' : 'visible' }); return 'no-login'; }
+  const passSel = L.pass || 'input[type="password"]';
+  await page.waitForSelector(`${L.done || A.ready}, ${passSel}`, { timeout: 30000 });
+  if (!(await page.locator(passSel).count())) return 'already';
+  const env = { ...loadEnv(sc.dir), ...process.env };
+  const id = env[L.userEnv], pw = env[L.passEnv];
+  if (!id || !pw) throw new Error(`.env 에 ${L.userEnv} / ${L.passEnv} 가 없습니다`);
+  if (new URL(page.url()).origin !== new URL(sc.base).origin) throw new Error('로그인 화면이 제품 주소와 다른 곳입니다: ' + new URL(page.url()).origin);
+  guard.loggingIn = true;
+  await page.locator(L.user || 'input:not([type="password"]):not([type="hidden"]):not([type="checkbox"])').first().fill(id);
+  await page.locator(passSel).first().fill(pw);
+  const submit = L.submit ? loc(page, L.submit, {}, sc.cfg) : page.locator('button[type="submit"], input[type="submit"]').first();
+  await submit.first().click();
+  try { await page.waitForSelector(L.done || A.ready, { timeout: 30000 }); }
+  catch { guard.loggingIn = false; throw new Error('LOGIN_FAILED: 테스트 계정으로 로그인되지 않았습니다'); }
+  await page.waitForLoadState('networkidle').catch(() => {});
+  guard.loggingIn = false;
+  return 'ok';
+};
+
+// ── 요소 찾기. 글로 적은 위치 지정을 Playwright 로 바꾼다
+// "css"  |  { css, hasText, nth }  |  { text, exact }  |  { role, name, exact }  |  { menu: "/path" }  |  { placeholder }  |  { label }
+// 공통: in("main" | css) 로 범위를 좁히고, row(고른 행 이름) 로 pick 에서 고른 행 안에서 찾는다. re: true 면 name/text/hasText 를 정규식으로 읽는다
+export const loc = (page, spec, vars = {}, cfg = DEFAULTS) => {
+  if (typeof spec === 'string') return page.locator(spec);
+  const rx = (v) => (spec.re ? new RegExp(v) : v);
+  let root = page;
+  if (spec.row) { if (!vars[spec.row]) throw new Error(`고른 행이 없습니다: ${spec.row}`); root = vars[spec.row](page); }
+  else if (spec.in) root = page.locator(spec.in === 'main' ? (cfg.app.main || 'body') : spec.in);
+  else if (spec.within) root = loc(page, spec.within, vars, cfg).first();   // 다른 위치 지정 안에서 찾는다
+  let l;
+  if (spec.menu) l = root.locator(`a[href="${spec.menu}"]`);
+  else if (spec.role) l = root.getByRole(spec.role, spec.name == null ? {} : { name: rx(spec.name), exact: !!spec.exact });
+  else if (spec.text != null) l = root.getByText(rx(spec.text), { exact: spec.exact !== false });
+  else if (spec.placeholder) l = root.getByPlaceholder(rx(spec.placeholder));
+  else if (spec.label) l = root.getByLabel(rx(spec.label));
+  else if (spec.css) l = root.locator(spec.css);
+  else if (spec.row || spec.within) l = root;
+  else throw new Error('위치 지정을 읽을 수 없습니다: ' + JSON.stringify(spec));
+  if (spec.hasText != null) l = l.filter({ hasText: rx(spec.hasText) });
+  if (spec.notText != null) l = l.filter({ hasNotText: rx(spec.notText) });
+  if (spec.nth != null) l = l.nth(spec.nth);
+  else if (spec.last) l = l.last();
+  return l;
+};
+
+// 로딩이 끝나고 데이터가 채워질 때까지 기다린다
+export const makeReady = (page, cfg) => async (ms = 45000) => page.waitForFunction(({ sel, loading, text }) => {
+  const m = sel ? document.querySelector(sel) : document.body;
+  if (!m) return false;
+  if (m.querySelector(['[class*="skeleton"]', '[class*="animate-pulse"]', '[aria-busy="true"]', ...loading].join(','))) return false;
+  if (text && new RegExp(text).test(m.innerText)) return false;
+  const tb = m.querySelector('tbody');
+  // 표가 있으면 칸이 여럿인 줄이 하나라도 있어야 다 뜬 것으로 본다(칸 하나짜리 줄은 '불러오는 중' 같은 안내다). 비었다는 안내가 있으면 그것도 다 뜬 것이다
+  if (tb && ![...tb.querySelectorAll('tr')].some((r) => r.children.length > 1 && r.innerText.trim()) && !/0건|없습니다|No (data|results)/i.test(m.innerText)) return false;
+  return true;
+}, { sel: cfg.app.main, loading: cfg.app.loading || [], text: cfg.app.loadingText || '' }, { timeout: ms })
+  .then(() => page.waitForTimeout(500)).then(() => true).catch(() => false);
+
+// 민감 정보처럼 생긴 글자를 찾는다. 찍을 때 남긴 화면 글자와 말풍선 문구에 쓴다
+export const findSensitive = (text, words = [], allow = []) => {
+  const hits = [];
+  // allow: 살펴보고 괜찮다고 판단한 글자(showcase.json 의 sensitiveAllow). 패키지 이름처럼 꼴만 닮은 것을 적는다
+  const add = (kind, v) => { if (!allow.some((a) => a.toLowerCase() === v.toLowerCase()) && !hits.some((h) => h.v === v)) hits.push({ kind, v: v.slice(0, 60) }); };
+  for (const m of text.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi)) if (!/@example\.(com|org)$/i.test(m[0]) && !/@\d/.test(m[0])) add('이메일 꼴', m[0]);
+  for (const m of text.matchAll(/\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/g)) add('내부 IP 꼴', m[0]);
+  for (const m of text.matchAll(/\b(?:eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{6,}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|xox[abp]-[\w-]{20,})\b/g)) add('키·토큰 꼴', m[0]);
+  // 서버·노드 이름 꼴: 흔한 머리말 + 숫자(db02, Server34, web-01), 사내 주소 꼬리(.local .internal .corp .lan)
+  for (const m of text.matchAll(/(?<![+./@\w-])(?:srv|server|host|node|db|was|web|app|api|vm|worker|master|prod|stg|dev|mysql|redis|kafka|nginx)[-_]?\d{1,4}\b(?!\.\d)/gi)) add('서버 이름 꼴', m[0]);
+  for (const m of text.matchAll(/\b[\w-]+(?:\.[\w-]+)*\.(?:local|internal|corp|lan|intra)\b/gi)) add('서버 이름 꼴', m[0]);
+  for (const w of words) if (w && text.toLowerCase().includes(String(w).toLowerCase())) add('적어 둔 금지어', String(w));
+  return hits;
+};
+
+// 전환 영상이 너무 길면(느린 조회를 기다리느라) 앞뒤는 그대로 두고 가운데를 빨리 감아 max 초에 맞춘다
+export const retime = (durs, max, head = 0.7, tail = 0.9) => {
+  const total = durs.reduce((a, b) => a + b, 0);
+  if (!max || total <= max) return durs;
+  let t = 0; const mid = [];
+  durs.forEach((d, i) => { if (t >= head && t + d <= total - tail) mid.push(i); t += d; });
+  const midSum = mid.reduce((a, i) => a + durs[i], 0), keep = total - midSum;
+  if (!midSum || keep >= max) return durs;
+  const k = (max - keep) / midSum, set = new Set(mid);
+  return durs.map((d, i) => (set.has(i) ? d * k : d));
+};

@@ -1,0 +1,11 @@
+node_modules/
+# 계정·로그인 상태·작업 기록은 올리지 않는다
+.env
+.env.*
+session.json
+.work/
+.auth/
+# 실제 제품을 찍은 시험 결과는 올리지 않는다 (견본 제품으로 만든 것만 올린다)
+examples/internal-*/
+examples/external-*/
+examples/sample-session/
