@@ -37,8 +37,9 @@ const TOOLS = [
   { name: 'productshow_build', description: '엮기. showcase.json 의 flows 와 찍을 때 읽은 요소 위치로 재생 파일을 만든다. 문구·구성 규칙에 어긋난 곳(긴 줄, 느낌표, 뭉뚱그린 말, 설명만 이어지는 곳)을 알려 준다.',
     inputSchema: { type: 'object', required: ['dir'], properties: { dir: dirProp } }, run: (a) => ['build.mjs', a.dir] },
   { name: 'productshow_check', description: '점검. 6가지 환경(크롬 큰 화면·태블릿·휴대폰, 파이어폭스, 사파리 큰 화면·아이폰)에서 모든 단계를 실제로 열어 본다: 없는 단계, 깨진 그림, 말풍선·핀이 화면 밖, 핀이 글자를 가림, 말풍선이 설명 대상을 덮음, 영상 끝 장면과 다음 화면이 다름, 민감 정보. 문제가 0이 될 때까지 고치고 다시 부른다. "확인하지 않은 것"은 보고에 그대로 옮긴다.',
-    inputSchema: { type: 'object', required: ['dir'], properties: { dir: dirProp, quick: { type: 'boolean', description: '크롬 큰 화면 하나만(고치는 중에)' }, timeline: { type: 'boolean', description: '진행 표시의 칸을 전부 눌러 본다(오래 걸림. 마지막에 한 번)' }, pins: { type: 'boolean', description: '핀 밑 살피기만 한다: 모든 단계에서 핀이 놓인 자리의 그림을 읽어 글자·아이콘 위에 얹힌 핀을 찾는다(가리키는 요소 옆의 다른 글자까지 잡는다). 걸린 단계는 productshow_shots 로 찍어 본다' } } },
-    run: (a) => a.pins ? ['pinscan.mjs', a.dir] : ['check.mjs', a.dir, a.quick && '--quick', a.timeline && '--timeline'] },
+    inputSchema: { type: 'object', required: ['dir'], properties: { dir: dirProp, quick: { type: 'boolean', description: '크롬 큰 화면 하나만(고치는 중에)' }, timeline: { type: 'boolean', description: '진행 표시의 칸을 전부 눌러 본다(오래 걸림. 마지막에 한 번)' }, pins: { type: 'boolean', description: '핀 밑 살피기만 한다: 모든 단계에서 핀이 놓인 자리의 그림을 읽어 글자·아이콘 위에 얹힌 핀을 찾는다(가리키는 요소 옆의 다른 글자까지 잡는다). 걸린 단계는 productshow_shots 로 찍어 본다' },
+      ocr: { type: 'boolean', description: '정지 화면의 사진·로고 속 글자만 로컬 OCR로 읽고 민감 정보를 점검한다. 일반 점검과 별도로 호출한다. 영상 제외.' } } },
+    run: (a) => a.ocr ? ['ocr.mjs', a.dir] : a.pins ? ['pinscan.mjs', a.dir] : ['check.mjs', a.dir, a.quick && '--quick', a.timeline && '--timeline'] },
   { name: 'productshow_shots', description: '눈으로 확인할 사진을 찍는다. 단계마다 재생기 화면을 png 로 남기므로, 에이전트가 그 파일을 직접 열어 말풍선 자리·가림·어색함을 본다. bare 는 말풍선을 가리고 화면만 찍는다.',
     inputSchema: { type: 'object', required: ['dir', 'flow'], properties: { dir: dirProp, flow: { type: 'string', description: '주제 id' }, steps: { type: 'array', items: { type: 'string' }, description: '단계 id 들(예: c0-3). 없으면 chapter 전체' }, chapter: { type: 'number', description: '챕터 번호(0부터)' }, mobile: { type: 'boolean' }, bare: { type: 'boolean' } } },
     run: (a) => ['shots.mjs', a.dir, a.flow, ...(a.steps || []), a.chapter != null && `--chapter=${a.chapter}`, a.mobile && '--mobile', a.bare && '--bare'] },
@@ -91,6 +92,9 @@ const call = async (name, a = {}) => {
   if (!tool) return { isError: true, content: [{ type: 'text', text: '없는 도구: ' + name }] };
   for (const k of tool.inputSchema.required || []) if (a[k] == null || a[k] === '') return { isError: true, content: [{ type: 'text', text: `${k} 가 필요합니다` }] };
   let r;
+  if (name === 'productshow_check' && a.ocr && (a.pins || a.quick || a.timeline)) {
+    return { isError: true, content: [{ type: 'text', text: '그림 글자 점검(ocr)은 일반 점검·핀 점검과 따로 부르세요.' }] };
+  }
   if (name === 'productshow_playbook') r = { code: 0, out: doc('playbook.md', a.section) };
   else if (name === 'productshow_reference') r = { code: 0, out: doc('reference.md') };
   else if (name === 'productshow_editor') r = await editor(a);
