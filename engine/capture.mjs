@@ -7,6 +7,7 @@ import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { forbidRe, hasFfmpeg, loadShowcase, loc as locOf, login, makeReady, openBrowser, q, retime, say } from './lib.mjs';
 import { scanNames } from './name-scan.mjs';
+import { installLoadingLog, keepFrames } from './clip-loading.mjs';
 
 const [dirArg, ...only] = process.argv.slice(2);
 const sc = loadShowcase(dirArg);
@@ -20,6 +21,8 @@ const s = await openBrowser(sc);
 const { page, guard } = s;
 const cdp = await s.ctx.newCDPSession(page);
 const ready = makeReady(page, cfg);
+// 영상을 찍는 동안 "불러오는 중" 구간을 재서, 그 구간의 프레임은 영상에서 뺀다(단계에 keepLoading: true 면 남긴다)
+const loadLog = await installLoadingLog(page, cfg);
 const VW = cfg.browser.viewport.width, VH = cfg.browser.viewport.height;
 const FORBID = forbidRe(cfg);
 const NAV_FORBID = /로그아웃|탈퇴|삭제|제거|취소|log ?out|sign ?out|delete|remove|revoke|unsubscribe/i;
@@ -177,7 +180,7 @@ const act = async (a) => {
   } else throw new Error('모르는 조작: ' + a.do);
 };
 
-// 화면 변화를 프레임으로 받아 영상으로 만든다. 마우스 커서는 넣지 않고, 화면이 멈춰 있던 시간은 0.1초로 줄인다
+// 화면 변화를 프레임으로 받아 영상으로 만든다. 화면이 멈춰 있던 시간은 0.1초로 줄이고, 로딩 화면이던 프레임은 뺀다
 const MAX_GAP = 0.1;
 const clip = async (st) => {
   if (!ffmpeg) { for (const a of st.actions) await act(a); return; }
@@ -191,6 +194,7 @@ const clip = async (st) => {
     frames.push({ file, ts: f.metadata.timestamp });
     await cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
   };
+  await loadLog.start();
   cdp.on('Page.screencastFrame', onFrame);
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: VW, maxHeight: VH + 18, everyNthFrame: 1 });
   await page.waitForTimeout(200);
@@ -199,8 +203,17 @@ const clip = async (st) => {
   await page.waitForTimeout(450);
   await cdp.send('Page.stopScreencast');
   cdp.off('Page.screencastFrame', onFrame);
+  const spans = await loadLog.stop();
   if (err) throw err;
   if (frames.length < 3) { say('clip', st.name, `SKIPPED (프레임 ${frames.length}개: 화면이 거의 바뀌지 않음)`); meta.notes[`clip:${st.name}`] = '화면 변화가 없어 영상을 만들지 않음'; return; }
+  // 로딩 화면 빼기: 첫 프레임(누르기 전)과 마지막 프레임(다 뜬 뒤)은 남는다
+  let loadingCut = 0;
+  if (!st.keepLoading && spans.length) {
+    const keep = keepFrames(frames, spans);
+    loadingCut = frames.length - keep.length;
+    const kept = keep.map((i) => frames[i]);
+    frames.length = 0; frames.push(...kept);
+  }
   let trimmed = 0;
   const raw = frames.map((f, i) => {
     const gap = i < frames.length - 1 ? frames[i + 1].ts - f.ts : 0.5;
@@ -217,8 +230,8 @@ const clip = async (st) => {
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', 'list.txt',
     '-vf', `fps=30,scale=${VW}:${VH}:flags=lanczos,format=yuv420p`, '-c:v', 'libx264', '-crf', '18', '-preset', 'slow',
     '-g', '15', '-movflags', '+faststart', '-an', join(out, `${st.name}.mp4`)], { cwd: fdir });
-  meta.clips[st.name] = { frames: frames.length, seconds: q(total), trimmedSeconds: q(trimmed) };
-  say('clip', st.name, frames.length, 'frames', total.toFixed(1) + 's', `(멈춘 구간 ${trimmed.toFixed(1)}s 제거${total < raw.reduce((a, b) => a + b, 0) - 0.05 ? ', 기다린 구간 빨리 감음' : ''})`);
+  meta.clips[st.name] = { frames: frames.length, seconds: q(total), trimmedSeconds: q(trimmed), loadingFrames: loadingCut };
+  say('clip', st.name, frames.length, 'frames', total.toFixed(1) + 's', `(멈춘 구간 ${trimmed.toFixed(1)}s 제거${loadingCut ? `, 로딩 화면 ${loadingCut}장 뺌` : ''}${total < raw.reduce((a, b) => a + b, 0) - 0.05 ? ', 기다린 구간 빨리 감음' : ''})`);
 };
 
 // 목록에서 행을 조건으로 고른다(위에서 몇 번째가 아니라). 고른 행은 다른 단계에서 { row: 이름 } 으로 쓴다
