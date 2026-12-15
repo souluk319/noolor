@@ -54,3 +54,24 @@ test('페이지의 "불러오는 중" 구간을 재고, 페이지가 바뀌어�
   const none = await log.stop();
   assert.ok(none.length <= 1, '다시 켜면 그때부터만 잰다');
 });
+
+test('로딩 화면이 나타난 순간보다 늦게 구간을 열지 않는다(나타난 직후의 프레임도 빠지게)', async (t) => {
+  const srv = await startServer(join(ROOT, 'examples', 'sample-app'), 0);
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); srv.server.close(); });
+  const page = await browser.newPage();
+  await page.goto(`${srv.url}/returns.html`);
+  const log = await installLoadingLog(page, { app: { main: 'body' } });
+  await log.start();
+  const shown = [];
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(37 + i * 7);   // 40ms 확인 주기와 어긋나게 넣는다
+    shown.push(await page.evaluate(() => { const d = document.createElement('p'); d.className = 'w'; d.textContent = '불러오는 중'; document.body.append(d); return Date.now() / 1000; }));
+    await page.waitForTimeout(120);
+    await page.evaluate(() => document.querySelector('p.w').remove());
+  }
+  await page.waitForTimeout(100);
+  const spans = await log.stop();
+  assert.equal(spans.length, 8, JSON.stringify(spans));
+  spans.forEach(([a], i) => assert.ok(a <= shown[i], `${i}번째 구간이 ${Math.round((a - shown[i]) * 1000)}ms 늦게 열림`));
+});

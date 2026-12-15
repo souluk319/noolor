@@ -28,6 +28,10 @@ export const loadingProbe = ({ sel, loading, text }) => {
     const b = busy();
     if (b !== last) { last = b; window.__psLoadMark?.(b, Date.now()); }
   };
+  // 화면이 바뀌면 그리기 전에 바로 본다(마이크로태스크는 다음 그리기보다 먼저 돈다). 40ms 확인은 놓친 변화(글자 색·숨김 등)를 위한 것
+  let pending = false;
+  const kick = () => { if (pending || !on()) return; pending = true; queueMicrotask(() => { pending = false; tick(); }); };
+  new MutationObserver(kick).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
   setInterval(tick, 40);
   if (document.readyState !== 'loading') tick(); else addEventListener('DOMContentLoaded', tick);
 };
@@ -48,9 +52,11 @@ export const installLoadingLog = async (page, cfg = {}) => {
       await page.waitForTimeout(60);
       await page.evaluate(() => { try { sessionStorage.removeItem('__psLoad'); } catch {} }).catch(() => {});
       const end = Date.now() / 1000, spans = [];
+      // 구간 시작에 여유를 둔다: 화면 녹화의 프레임 시각과 페이지 시계 사이의 작은 어긋남
+      const PAD = 0.05;
       let open = null;
       for (const m of marks) {
-        if (m.busy && open == null) open = m.at;
+        if (m.busy && open == null) open = m.at - PAD;
         else if (!m.busy && open != null) { spans.push([open, m.at]); open = null; }
       }
       if (open != null) spans.push([open, end]);
