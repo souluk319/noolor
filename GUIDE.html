@@ -11,16 +11,17 @@
 <style>
   /* 색은 여기 변수만 바꾸면 된다. 구성: 종이색 바탕 + 먹색 글자 + 코발트 하나 + 주황은 '사람이 할 일'에만 */
   :root {
-    --paper: #f5f2ec; --panel: #fffdf9; --ink: #15171c; --ink-2: #3c404a; --muted: #6f7480; --line: #e4dfd4; --line-2: #d3ccbd;
-    --primary: #2743e0; --primary-deep: #1a2fa8; --primary-soft: #e8ebfd; --on-primary: #ffffff;
-    --human: #e2552b; --human-soft: #fdebe3;
-    --night: #12141a; --night-2: #1c1f28; --night-line: #2c3040; --on-night: #eceef4; --on-night-muted: #9aa0b2;
-    --radius: 14px; --shadow: 0 1px 0 #ffffff inset, 0 1px 2px #1517200a, 0 8px 24px -12px #1517201f;
+    --paper: #f2efe9; --panel: #faf8f4; --ink: #1b1d23; --ink-2: #41444d; --muted: #777a84; --line: #e2ddd2; --line-2: #cfc8b9;
+    --primary: #414c86; --primary-deep: #333c6c; --primary-soft: #e5e6ef; --on-primary: #ffffff;
+    --human: #b9603f; --human-soft: #f3e5dd;
+    --night: #14161c; --night-2: #1d2029; --night-line: #2d313d; --on-night: #e8e9ee; --on-night-muted: #9a9eab;
+    --feature: #252b44; --feature-line: #3a4163; --feature-ink: #eef0f6; --feature-muted: #b9bed3; --feature-code: #171b2d;
+    --radius: 14px; --shadow: 0 1px 2px #1b1d230a, 0 8px 24px -14px #1b1d2324;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --paper: #0f1116; --panel: #171a21; --ink: #eef0f5; --ink-2: #c9cdd8; --muted: #8e94a4; --line: #262a35; --line-2: #343948;
-      --primary: #7f93ff; --primary-deep: #a9b6ff; --primary-soft: #1b2145; --on-primary: #0d1026;
-      --human: #ff8a63; --human-soft: #3a1d13; --night: #0a0b0f; --night-2: #14161d; --shadow: 0 8px 24px -12px #00000080; }
+    :root { --paper: #111318; --panel: #181b22; --ink: #e9eaef; --ink-2: #c5c8d1; --muted: #8b8f9c; --line: #272b35; --line-2: #353a47;
+      --primary: #a4acd6; --primary-deep: #bcc3e3; --primary-soft: #232842; --on-primary: #14161c;
+      --human: #d98a6b; --human-soft: #33211a; --night: #0b0c10; --night-2: #15171e; --feature: #1d2236; --feature-line: #2f3654; --shadow: 0 8px 24px -12px #00000080; }
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: 20px; }
@@ -35,32 +36,31 @@
   .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; color: var(--on-night-muted); text-transform: uppercase; margin-bottom: 18px; }
   .eyebrow i { width: 8px; height: 8px; border-radius: 50%; background: var(--human); }
   header.top h1 { font-size: 46px; line-height: 1.16; margin: 0 0 18px; letter-spacing: -0.035em; font-weight: 800; }
-  header.top h1 em { font-style: normal; color: #93a3ff; }
+  header.top h1 em { font-style: normal; color: #b7bde0; }
   header.top p { margin: 0; color: var(--on-night-muted); font-size: 18px; line-height: 1.65; max-width: 30em; }
   .mock { position: relative; background: var(--night-2); border: 1px solid var(--night-line); border-radius: 16px; padding: 14px; aspect-ratio: 16 / 10.4; box-shadow: 0 30px 60px -30px #000000b3; }
   .mock .bar { display: flex; gap: 6px; margin-bottom: 12px; } .mock .bar i { width: 8px; height: 8px; border-radius: 50%; background: var(--night-line); }
   .mock .ui { display: grid; grid-template-columns: 22% 1fr; gap: 10px; height: calc(100% - 20px); }
   .mock .side, .mock .body { border-radius: 9px; background: #232733; }
-  .mock .side { padding: 10px 8px; display: grid; gap: 7px; align-content: start; } .mock .side b { height: 7px; border-radius: 4px; background: #343a4b; } .mock .side b:nth-child(2) { background: #5468ff; width: 80%; }
+  .mock .side { padding: 10px 8px; display: grid; gap: 7px; align-content: start; } .mock .side b { height: 7px; border-radius: 4px; background: #343a4b; } .mock .side b:nth-child(2) { background: #7f89c2; width: 80%; }
   .mock .body { padding: 12px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 34% 1fr; gap: 9px; }
   .mock .body span { border-radius: 7px; background: #2d3241; } .mock .body span.w { grid-column: 1 / -1; }
-  .mock .pin { position: absolute; left: 47%; top: 40%; width: 14px; height: 14px; border-radius: 50%; background: var(--human); box-shadow: 0 0 0 5px #e2552b40, 0 0 0 11px #e2552b1f; }
+  .mock .pin { position: absolute; left: 47%; top: 40%; width: 14px; height: 14px; border-radius: 50%; background: var(--human); box-shadow: 0 0 0 5px #b9603f47, 0 0 0 11px #b9603f24; }
   .mock .wire { position: absolute; left: calc(47% + 14px); top: calc(40% + 6px); width: 7%; height: 2px; background: var(--human); }
-  .mock .tip { position: absolute; left: calc(54% + 12px); top: 29%; width: 39%; background: #fffdf9; color: #15171c; border-radius: 11px; padding: 11px 13px; font-size: 13px; line-height: 1.45; font-weight: 600; box-shadow: 0 14px 30px -10px #000000a6; }
+  .mock .tip { position: absolute; left: calc(54% + 12px); top: 29%; width: 39%; background: #f2efe9; color: #1b1d23; border-radius: 11px; padding: 11px 13px; font-size: 13px; line-height: 1.45; font-weight: 600; box-shadow: 0 14px 30px -10px #000000a6; }
   .mock .tip small { display: flex; justify-content: space-between; align-items: center; margin-top: 9px; font-weight: 500; color: #6f7480; font-size: 11px; }
-  .mock .tip small b { background: #15171c; color: #fff; border-radius: 99px; padding: 3px 10px; font-size: 11px; }
+  .mock .tip small b { background: #1b1d23; color: #fff; border-radius: 99px; padding: 3px 10px; font-size: 11px; }
 
   .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px 110px; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 64px; }
 
-  /* 가장 쉬운 방법: 흰 판. 위 밤색 판에 반쯤 걸친다. 파랑은 꼬리표와 왼쪽 선에만 쓴다 */
-  .quick { grid-column: 1 / -1; margin-top: -36px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 30px 34px 32px;
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px 44px; align-items: center; position: relative; overflow: hidden;
-    box-shadow: 0 1px 0 #ffffff inset, 0 24px 48px -28px #15172059, 0 2px 6px #1517200d; }
-  .quick::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--primary); }
-  .quick h2 { font-size: 26px; margin: 6px 0 8px; letter-spacing: -0.025em; font-weight: 800; }
-  .quick p { margin: 0; font-size: 15.5px; } .quick p + p { margin-top: 10px; }
-  .quick a { font-weight: 600; }
-  .quick .cmd { margin: 0 0 12px; } .quick pre { font-size: 15px; padding-top: 18px; padding-bottom: 18px; }
+  /* 가장 쉬운 방법: 가라앉힌 남색 판. 위 밤색 판에서 본문 종이색으로 넘어가는 자리에 걸친다 */
+  .quick { grid-column: 1 / -1; margin-top: -36px; background: var(--feature); color: var(--feature-ink); border: 1px solid var(--feature-line); border-radius: 18px; padding: 30px 34px 32px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px 44px; align-items: center; box-shadow: 0 24px 48px -28px #14161c80; }
+  .quick .tag { background: #ffffff14; color: var(--feature-muted); }
+  .quick h2 { font-size: 26px; margin: 6px 0 8px; letter-spacing: -0.025em; font-weight: 800; color: var(--feature-ink); }
+  .quick p { margin: 0; font-size: 15.5px; color: var(--feature-muted); } .quick p + p { margin-top: 10px; } .quick p b { color: var(--feature-ink); }
+  .quick a { color: var(--feature-ink); font-weight: 600; } .quick p code { background: #ffffff14; color: var(--feature-ink); }
+  .quick .cmd { margin: 0 0 12px; } .quick pre { background: var(--feature-code); border-color: var(--feature-line); font-size: 15px; padding-top: 18px; padding-bottom: 18px; }
 
   nav.toc { position: sticky; top: 28px; align-self: start; font-size: 14px; padding-top: 56px; }
   nav.toc::before { content: "순서"; display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; color: var(--muted); margin: 0 0 10px 14px; }
@@ -94,7 +94,7 @@
   pre { margin: 0; background: var(--night); color: var(--on-night); border-radius: 12px; padding: 16px 88px 16px 18px; overflow-x: auto; border: 1px solid var(--night-line);
     font: 14px/1.65 "JetBrains Mono Variable", "JetBrains Mono", "D2Coding", "SF Mono", Consolas, Menlo, monospace; white-space: pre; }
   .cmd button { position: absolute; top: 9px; right: 9px; border: 1px solid #ffffff2e; background: #ffffff12; color: var(--on-night); font: inherit; font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: background .15s; }
-  .cmd button:hover { background: #ffffff29; } .cmd button.done { background: #ffffff; color: #15171c; border-color: #fff; }
+  .cmd button:hover { background: #ffffff29; } .cmd button.done { background: #e8e9ee; color: #1b1d23; border-color: #e8e9ee; }
   code { font: 0.88em "JetBrains Mono Variable", "JetBrains Mono", "D2Coding", "SF Mono", Consolas, Menlo, monospace; background: var(--primary-soft); color: var(--primary-deep); padding: 2px 7px; border-radius: 6px; }
   pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
 
