@@ -1,0 +1,56 @@
+// node --test engine/clip-loading.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { ROOT } from './lib.mjs';
+import { startServer } from './serve.mjs';
+import { installLoadingLog, keepFrames } from './clip-loading.mjs';
+
+test('로딩 구간 안의 프레임만 빼고 첫·마지막 프레임은 남긴다', () => {
+  const frames = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((ts) => ({ ts }));
+  assert.deepEqual(keepFrames(frames, [[0.15, 0.45]]), [0, 1, 5, 6]);
+  assert.deepEqual(keepFrames(frames, [[0, 1]]), [0, 6], '전부 로딩이어도 처음과 끝은 남는다');
+  assert.deepEqual(keepFrames(frames, []), [0, 1, 2, 3, 4, 5, 6]);
+});
+
+test('페이지의 "불러오는 중" 구간을 재고, 페이지가 바뀌어도 이어서 잰다', async (t) => {
+  const srv = await startServer(join(ROOT, 'examples', 'sample-app'), 0);
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); srv.server.close(); });
+  const page = await browser.newPage();
+  await page.goto(`${srv.url}/returns.html`);
+  const log = await installLoadingLog(page, { app: { main: 'body', loading: ['.my-wait'] } });
+
+  // 켜기 전의 로딩은 세지 않는다
+  await page.evaluate(() => { const d = document.createElement('p'); d.id = 'w'; d.textContent = '데이터를 불러오는 중입니다'; document.body.append(d); });
+  await page.waitForTimeout(150);
+  await log.start();
+  await page.waitForTimeout(150);
+  await page.evaluate(() => document.getElementById('w').remove());
+  await page.waitForTimeout(200);
+  // 설정에 적은 선택자도 로딩으로 본다. 숨겨 둔 안내 문구는 세지 않는다
+  await page.evaluate(() => { const d = document.createElement('div'); d.className = 'my-wait'; d.style.cssText = 'width:20px;height:20px'; document.body.append(d); const h = document.createElement('p'); h.hidden = true; h.textContent = 'Loading…'; document.body.append(h); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('.my-wait').remove());
+  await page.waitForTimeout(200);
+  // 페이지가 바뀌는 사이에 로딩이 뜬 경우
+  await page.goto(`${srv.url}/orders.html`);
+  await page.evaluate(() => { const d = document.createElement('p'); d.id = 'w2'; d.textContent = 'Loading data'; document.body.append(d); });
+  await page.waitForTimeout(250);
+  await page.evaluate(() => document.getElementById('w2').remove());
+  await page.waitForTimeout(200);
+  const spans = await log.stop();
+  assert.equal(spans.length, 3, `구간 3개여야 한다: ${JSON.stringify(spans)}`);
+  const ms = spans.map(([a, b]) => Math.round((b - a) * 1000));
+  assert.ok(ms[0] >= 80 && ms[0] <= 300, `첫 구간 ${ms[0]}ms`);
+  assert.ok(ms[1] >= 200 && ms[1] <= 450, `둘째 구간 ${ms[1]}ms`);
+  assert.ok(ms[2] >= 150 && ms[2] <= 400, `셋째 구간 ${ms[2]}ms`);
+
+  // 끈 뒤에는 재지 않는다
+  await page.evaluate(() => { const d = document.createElement('p'); d.textContent = '불러오는 중'; document.body.append(d); });
+  await page.waitForTimeout(150);
+  await log.start();
+  const none = await log.stop();
+  assert.ok(none.length <= 1, '다시 켜면 그때부터만 잰다');
+});
