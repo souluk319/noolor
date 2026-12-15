@@ -1,0 +1,7 @@
+interface:
+  display_name: "ProductShow"
+  short_description: "제품 주소로 직접 눌러 볼 수 있는 쇼케이스를 만듭니다"
+  icon_small: "./assets/icon-small.png"
+  icon_large: "./assets/icon-large.png"
+  brand_color: "#355FC5"
+  default_prompt: "$productshow로 제품 화면을 따라 눌러 볼 수 있는 쇼케이스를 만들어 줘."
