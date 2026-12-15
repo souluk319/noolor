@@ -18,6 +18,13 @@
 - 에이전트는 `main` 에 커밋·푸시·합치기를 하지 않는다. `dev` → `main` 은 사람이 한다
 - 강제 푸시(`--force`), 남의 브랜치 리베이스·삭제는 하지 않는다. 내 브랜치를 `dev` 에 맞출 때는 `git merge origin/dev` 로 한다
 
+**`main` 직접 푸시는 훅이 막는다. 예외는 소유자뿐이다.** `npm install` 을 하면 이 저장소의 `pre-push` 훅(`.githooks/pre-push`)이 걸리고, `main` 으로 가는 푸시는 거절된다. 걸렸는지는 `git config core.hooksPath` 가 `.githooks` 를 내는지로 본다.
+
+- 소유자 예외는 두 가지가 다 있어야 통한다. 소유자의 컴퓨터에 한 번 해 두는 표시(`git config productshow.owner true`)와, 그 푸시를 일부러 한다는 표시(`ALLOW_MAIN_PUSH=1`)다
+- 소유자가 `dev` 를 `main` 에 올릴 때: `git checkout main && git merge --ff-only origin/dev && ALLOW_MAIN_PUSH=1 git push origin main` (PowerShell 은 `$env:ALLOW_MAIN_PUSH=1; git push origin main`)
+- 소유자가 아닌 작업자와 에이전트는 `productshow.owner` 를 켜지 않고, `ALLOW_MAIN_PUSH` 를 쓰지 않고, `--no-verify` 로 훅을 건너뛰지 않는다. 소유자 컴퓨터에서 도는 에이전트도 마찬가지다
+- 이 훅은 각자 컴퓨터에서 도는 장치다. GitHub 화면이나 `gh pr merge` 로 `main` 에 합치는 것은 막지 못한다(GitHub 의 브랜치 보호는 지금 요금제의 비공개 저장소에서 켤 수 없다). 그래서 `main` 으로 가는 PR은 소유자만 합친다는 규칙은 그대로 지킨다
+
 ## 2. 폴더: 한 폴더에 한 에이전트
 
 같은 폴더에서 두 에이전트가 일하면 브랜치를 바꾸는 순간 상대의 작업 중인 파일이 바뀐다. 그래서 작업마다 폴더를 따로 낸다.

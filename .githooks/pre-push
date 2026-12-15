@@ -1,0 +1,20 @@
+#!/bin/sh
+# main 으로 가는 푸시를 막는다. 예외는 소유자뿐이다 (CONTRIBUTING.md 2번).
+# 소유자 예외는 두 가지가 다 있어야 통한다:
+#   1) 이 컴퓨터의 저장소에 소유자 표시가 있다:  git config productshow.owner true   (소유자가 한 번만)
+#   2) 그 푸시를 일부러 한다는 표시:              ALLOW_MAIN_PUSH=1 git push origin main
+owner=$(git config --get productshow.owner 2>/dev/null)
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    if [ "$owner" = "true" ] && [ "$ALLOW_MAIN_PUSH" = "1" ]; then continue; fi
+    echo "" >&2
+    echo "막음: main 으로 직접 올릴 수 없습니다. main 은 소유자만 올립니다." >&2
+    echo "  작업은 work/<이슈 번호>-<주제> 브랜치에서 하고 dev 로 PR을 엽니다 (CONTRIBUTING.md)." >&2
+    if [ "$owner" = "true" ]; then
+      echo "  소유자가 일부러 올릴 때:  ALLOW_MAIN_PUSH=1 git push origin main" >&2
+    fi
+    echo "" >&2
+    exit 1
+  fi
+done
+exit 0
