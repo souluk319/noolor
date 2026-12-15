@@ -10,7 +10,8 @@ export const cursorInit = () => {
   const save = (x, y) => { try { sessionStorage.setItem(POS, JSON.stringify([x, y])); } catch {} };
   const saved = () => { try { return JSON.parse(sessionStorage.getItem(POS) || 'null'); } catch { return null; } };
   let dot = null;
-  const place = (x, y) => { if (dot) dot.style.transform = `translate(${x}px, ${y}px)`; };
+  // 위치를 모르는 동안(켠 뒤 마우스가 아직 안 움직임)은 숨겨 둔다. 화면 왼쪽 위에 점이 떠 있으면 안 된다
+  const place = (x, y) => { if (dot) { dot.style.transform = `translate(${x}px, ${y}px)`; dot.style.opacity = '1'; } };
   const ensure = () => {
     if (!document.documentElement) return null;
     if (dot && dot.isConnected) return dot;
@@ -20,7 +21,7 @@ export const cursorInit = () => {
     Object.assign(dot.style, {
       position: 'fixed', left: '0', top: '0', width: '18px', height: '18px', margin: '-9px 0 0 -9px', boxSizing: 'border-box',
       borderRadius: '50%', background: 'rgba(20, 20, 28, .62)', border: '2px solid #fff', boxShadow: '0 1px 5px rgba(0, 0, 0, .35)',
-      pointerEvents: 'none', zIndex: '2147483647',
+      pointerEvents: 'none', zIndex: '2147483647', opacity: '0',
     });
     document.documentElement.append(dot);
     const p = saved(); if (p) place(p[0], p[1]);
