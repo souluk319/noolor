@@ -81,7 +81,7 @@
 |---|---|---|
 | `open` | 그 주소로 간다 | `path`, `settle`(기다릴 ms) |
 | `shot` | 정지 화면을 찍고 `targets` 의 요소 위치를 읽는다. 로딩이 끝날 때까지 기다린다 | `name`(NN-이름), `targets`{이름: 위치 지정} |
-| `clip` | `actions` 를 하는 동안의 화면 변화를 영상으로 남긴다. 영상은 데이터가 다 뜬 화면에서 끝난다 | `name`(vNN-이름), `actions`, `max`(초) |
+| `clip` | `actions` 를 하는 동안의 화면 변화를 영상으로 남긴다. 영상은 데이터가 다 뜬 화면에서 끝난다. 로딩 화면(불러오는 중 글자, `app.loading`·`app.loadingText`)이던 프레임은 뺀다 | `name`(vNN-이름), `actions`, `max`(초), `keepLoading`(true 면 로딩 프레임을 남김) |
 | `pick` | 목록에서 조건에 맞는 행을 골라 이름을 붙인다 | `as`, `rows`, `where`{has, not, cols}, `key`(행 안 링크) |
 | `note` | 화면의 글자를 meta.json 에 적어 둔다(문구를 쓸 때 참고) | `key`, `at` |
 | `click` | 누른다 | `at`, `waitUrl`(`re:` 로 시작하면 정규식), `navigates`, `waitFor`, `settle`, `allow`, `optional`(있을 때만) |
