@@ -170,6 +170,18 @@ for (const t of targets) {
   for (const b of r.errors.slice(0, 6)) say('    !', b);
 }
 
+// 페이지에 없는 주제: 점검은 페이지에 있는 재생기만 열므로, showcase.json 의 주제가 빠지면 그 주제는 통째로 확인되지 않는다
+const ranFlows = Object.values(report.browsers).find((b) => b.flows)?.flows;
+if (ranFlows) {
+  const missing = sc.cfg.flows.map((f) => f.id).filter((id) => !ranFlows[id]);
+  report.missingFlows = missing;
+  if (missing.length && pageName === 'index.html') {
+    problems += missing.length;
+    say(`✘ 페이지에 없는 주제: ${missing.join(', ')} (점검하지 못함. 다시 엮으면 미리보기 페이지에 탭이 생긴다. 사람이 고친 페이지면 탭을 직접 넣는다)`);
+  } else if (missing.length) report.notChecked.push(`${pageName} 에 없는 주제 ${missing.join(', ')} 는 점검하지 못함(이 페이지에 일부 주제만 넣었다면 괜찮다)`);
+  else say(`✔ 주제: ${sc.cfg.flows.length}개 모두 페이지에서 열었다`);
+}
+
 // 진행 표시의 칸: k번째 칸을 누르면 k번째 단계로 가는가(실제 마우스로)
 if (flags.has('--timeline')) {
   const b = await chromium.launch(); let bad = 0, clicks = 0, skipped = 0;
