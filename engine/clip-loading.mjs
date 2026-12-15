@@ -52,12 +52,13 @@ export const installLoadingLog = async (page, cfg = {}) => {
       await page.waitForTimeout(60);
       await page.evaluate(() => { try { sessionStorage.removeItem('__psLoad'); } catch {} }).catch(() => {});
       const end = Date.now() / 1000, spans = [];
-      // 구간 시작에 여유를 둔다: 화면 녹화의 프레임 시각과 페이지 시계 사이의 작은 어긋남
-      const PAD = 0.05;
+      // 구간 앞뒤에 여유를 둔다. 시작: 화면 녹화의 프레임 시각과 페이지 시계 사이의 작은 어긋남.
+      // 끝: 페이지에서 로딩이 사라진 뒤 화면에 다시 그려지기까지 몇십 ms 동안의 프레임은 아직 로딩 화면이다
+      const PAD = 0.05, END_PAD = 0.12;
       let open = null;
       for (const m of marks) {
         if (m.busy && open == null) open = m.at - PAD;
-        else if (!m.busy && open != null) { spans.push([open, m.at]); open = null; }
+        else if (!m.busy && open != null) { spans.push([open, m.at + END_PAD]); open = null; }
       }
       if (open != null) spans.push([open, end]);
       return spans;
