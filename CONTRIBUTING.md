@@ -63,8 +63,12 @@ git branch -r --list "origin/work/*"                  # 지금 진행 중인 작
 
 ### 1-5. 끝낸다
 
-- PR 본문 첫 줄에 `이슈: #<번호>` 를 적는다
-- GitHub 의 `Closes #N` 은 기본 브랜치(`main`)로 가는 PR에서만 이슈를 자동으로 닫는다. 우리 PR은 `dev` 로 가므로 자동으로 닫히지 않는다. **PR을 합친 쪽이** `gh issue close <번호> --comment "dev 에 합침: #<PR 번호>"` 로 닫는다 [3]
+- **PR 본문 첫 줄은 `Closes #<번호>` 다.** 이 낱말이 있어야 PR이 합쳐질 때 이슈가 같이 닫히고, 이슈 화면에 "이 PR이 고친다"가 뜬다. `이슈: #12`, `#12 관련` 처럼 쓰면 닫히지 않는다 [3]
+  - 낱말과 번호 사이에 다른 글을 넣지 않는다: `Closes #12` (○) · `Closes issue #12`, `Closes: 이슈 #12` (✕)
+  - 이슈가 여럿이면 줄마다 하나씩 쓴다: `Closes #12` 다음 줄에 `Closes #15`. `Closes #12, #15` 는 앞의 것만 닫는다
+  - 이슈의 일부만 고치는 PR, 참고로만 거는 이슈는 `Refs #<번호>` 로 쓴다(닫히지 않는다). 남은 일을 PR 본문에 적는다
+  - PR 제목이 아니라 **본문**에 쓴다. 나중에 번호를 고치면 본문을 고친다(댓글로 달면 닫히지 않는다)
+- GitHub 는 PR이 **저장소의 기본 브랜치로 갈 때만** 이 낱말을 따른다. 기본 브랜치가 `dev` 면 `dev` 에 합쳐지는 순간 닫히고, 기본 브랜치가 `main` 이면 `dev` 에 합쳐져도 닫히지 않는다. 그래서 **합친 쪽이 합친 뒤 이슈가 닫혔는지 본다**(`gh issue view <번호> --json state`). 열려 있으면 `gh issue close <번호> --comment "dev 에 합침: #<PR 번호>"` 로 닫는다 [3]
 - 하다가 발견해서 새로 낸 이슈 번호를 PR 본문에 적는다
 
 ## 2. 브랜치
@@ -141,7 +145,7 @@ claude plugin validate .        # .claude-plugin/, .mcp.json, skills/ 를 고쳤
 
 - 커밋 하나에 일 하나. 메시지는 한국어로 "무엇을: 왜" (예: `점검: 핀이 글자를 가리는 경우를 잡음`)
 - `git add -A`, `git add .` 를 쓰지 않는다. 내가 고친 파일을 이름으로 올린다(남의 파일·임시 파일이 딸려 들어가는 것을 막는다)
-- PR은 `dev` 로 연다. 이슈 하나에 PR 하나. 본문에 네 가지를 적는다(틀이 `.github/pull_request_template.md` 에 있다): **이슈 번호 / 무엇을 바꿨나 / 어떻게 확인했나(돌린 명령과 결과) / 확인하지 못한 것** [5]
+- PR은 `dev` 로 연다. 이슈 하나에 PR 하나. 본문에 네 가지를 적는다(틀이 `.github/pull_request_template.md` 에 있다): **첫 줄 `Closes #<이슈 번호>`(1-5) / 무엇을 바꿨나 / 어떻게 확인했나(돌린 명령과 결과) / 확인하지 못한 것** [5]
 - PR에 들어간 파일이 이슈의 "건드릴 파일" 과 같은지 올리기 전에 맞춰 본다(`git diff --stat origin/dev...`). 다르면 이슈를 먼저 고치거나 그 변경을 뺀다
 - 작게 올린다. 한 PR이 한 가지 일만 하면 검토가 빠르고, 되돌릴 때 그것만 되돌릴 수 있다 [4]
 - 내 PR을 내가 합치지 않는다. 사람이나 검토를 맡은 다른 에이전트가 합친다
@@ -173,7 +177,7 @@ claude plugin validate .        # .claude-plugin/, .mcp.json, skills/ 를 고쳤
 
 1. **고치기 전에 이슈로 먼저 알리고, 시작하면 표시한다.** 여러 오픈소스 기여 안내가 같은 이유(겹치는 작업·필요 없는 작업을 막는다)로 요구한다. [nats.rs CONTRIBUTING](https://www.github.com/nats-io/nats.rs/blob/main/CONTRIBUTING.md) 은 변경을 먼저 이슈로 올리고 작업을 시작하면 알리라고 한다. [OpenUI CONTRIBUTING](https://raw.githubusercontent.com/thesysdev/openui/main/CONTRIBUTING.md) 은 승인된 이슈 없는 PR은 닫을 수 있다고 한다
 2. **이슈에 고치는 방법까지 적고, 맡은 것이 드러나야 한다.** [Open Notebook 기여 안내](https://raw.githubusercontent.com/lfnovo/open-notebook/main/docs/7-DEVELOPMENT/contributing.md) 는 작지 않은 작업은 승인되고 담당이 정해진 이슈에서 시작하라고 한다. [OSS 기여 안내(suzuki-shunsuke)](https://github.com/suzuki-shunsuke/oss-contribution-guide/blob/main/README.md) 는 이슈 먼저 규칙과 오타 같은 예외를 설명한다. 우리는 예외를 두지 않았다(1-4 마지막 줄)
-3. **이슈와 PR 잇기, 겹친 이슈 표시.** [GitHub 문서: PR을 이슈에 연결하기](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue). 닫는 낱말(`Closes #N`)은 PR이 기본 브랜치로 갈 때만 동작하고, 겹친 것은 `Duplicate of #N` 으로 표시한다
+3. **이슈와 PR 잇기, 겹친 이슈 표시.** [GitHub 문서: PR을 이슈에 연결하기](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue). 닫는 낱말(`Closes #N`, 이슈마다 따로 써야 한다)은 PR이 기본 브랜치로 갈 때만 동작하고, 겹친 것은 `Duplicate of #N` 으로 표시한다
 4. **변경 하나는 한 가지 일만, 작게.** [Google 엔지니어링 관행: Small CLs](https://google.github.io/eng-practices/review/developer/small-cls.html). 알맞은 크기는 "스스로 완결된 변경 하나" 이고, 고치는 줄 옆의 작은 정리는 같이 넣어도 된다고 한다
 5. **PR 설명에는 무엇을 왜 바꿨는지 적는다.** [Google 엔지니어링 관행: CL 설명 쓰기](https://google.github.io/eng-practices/review/developer/cl-descriptions.html)
 6. **에이전트마다 작업 폴더(worktree)를 따로 내고, 자주 맞춘다.** 폴더를 나누면 서로의 파일을 덮는 일은 없어지지만, 같은 줄을 고치면 합칠 때 충돌한다. 한꺼번에 합치지 말고 하나씩 합치며 그때마다 시험한다. [Git worktrees for parallel AI agent execution (Augment Code)](https://augmentcode.com/guides/git-worktrees-parallel-ai-agent-execution), [Parallel AI coding with git worktrees (DEV)](https://dev.to/jsmanifest/parallel-ai-coding-with-git-worktrees-run-multiple-agents-without-conflicts-11na)
