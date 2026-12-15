@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { ROOT } from './lib.mjs';
+import { ROOT, findSensitive } from './lib.mjs';
 import { startServer } from './serve.mjs';
 
 const PORT = 4391;
@@ -82,6 +82,10 @@ try {
   ok('절차서를 돌려준다', /## 2\. 둘러보기/.test((await tool('playbook')).text));
   ok('절차서의 한 부분만 돌려준다', (await tool('playbook', { section: '7' })).text.startsWith('## 7.'));
   ok('showcase.json 쓰는 법을 돌려준다', /읽기 전용 잠금/.test((await tool('reference')).text));
+  // 민감 정보 꼴: 줄표·밑줄로 이은 사설 IP도 잡고, 날짜·버전·공인 IP는 잡지 않는다
+  const ipOf = (s) => findSensitive(s).filter((h) => h.kind === '내부 IP 꼴').length;
+  ok('민감 정보: 줄표·밑줄로 이은 사설 IP를 찾는다', ['ssh-192-168-0-10-ab12', 'node_10_0_3_7', '10.0.3.7'].every((s) => ipOf(s) === 1));
+  ok('민감 정보: 날짜·버전·공인 IP는 IP로 보지 않는다', ['2026-10-26', 'Rocky 8.10-96', '8.8.8.8', '192-168-1-300', '10.0-3_7'].every((s) => ipOf(s) === 0));
   const doc = await tool('doctor'); ok('준비 상태 확인', !doc.isError, doc.text.replace(/\n/g, ' · ').slice(0, 120));
 
   if (!existsSync(join(dir, 'showcase.json'))) {
