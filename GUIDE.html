@@ -23,6 +23,8 @@
   header.top { grid-column: 1 / -1; padding: 56px 0 8px; }
   header.top h1 { font-size: 34px; line-height: 1.25; margin: 0 0 12px; letter-spacing: -0.02em; }
   header.top p { margin: 0; color: var(--muted); font-size: 18px; max-width: 40em; }
+  .quick { grid-column: 1 / -1; background: var(--accent-soft); border: 1.5px solid var(--accent); border-radius: var(--radius); padding: 22px 26px; margin-top: 28px; }
+  .quick h2 { margin-bottom: 4px; } .quick p { max-width: 46em; }
   nav.toc { position: sticky; top: 24px; align-self: start; font-size: 14px; }
   nav.toc a { display: block; padding: 7px 12px; color: var(--muted); text-decoration: none; border-left: 2px solid var(--line); }
   nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); border-color: var(--accent); }
@@ -77,6 +79,14 @@
   <h1>productshow 시작 가이드</h1>
   <p>제품 주소를 주면, 방문자가 직접 눌러 보는 제품 쇼케이스를 AI 에이전트가 만들어 줍니다. 이 문서는 처음 연결하고 첫 쇼케이스를 만들 때까지의 순서입니다.</p>
 </header>
+
+<section class="quick" aria-label="가장 쉬운 방법">
+  <span class="tag">가장 쉬운 방법</span>
+  <h2>귀찮으면 에이전트에게 맡기세요</h2>
+  <p>아래 설치와 연결을 직접 하지 않아도 됩니다. 쓰는 에이전트(Claude Code, Codex)를 열고 <b>이 폴더의 경로</b>와 함께 한마디만 하면 에이전트가 폴더 안의 안내(<code>AGENTS.md</code>)를 읽고 설치부터 연결까지 합니다.</p>
+  <div class="cmd"><pre><code>이거 연동해 줘: C:\받은\곳\productshow</code></pre></div>
+  <p>경로는 폴더를 탐색기(Finder)에서 대화창으로 끌어다 놓으면 들어갑니다. 끝나면 에이전트를 한 번 껐다 켜고, <a href="#use">5. 쇼케이스 만들기</a>로 가세요. Node.js가 없으면 에이전트가 설치를 부탁합니다(<a href="#prep">2. 준비물</a>).</p>
+</section>
 
 <nav class="toc" aria-label="목차">
   <a href="#what">1. 무엇을 하는 도구인가</a>
