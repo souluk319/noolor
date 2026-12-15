@@ -120,7 +120,7 @@
     return j;
   };
   const flowOf = () => S.state.flows.find((f) => f.id === S.flow);
-  const stepOf = () => { for (const c of flowOf().chapters) for (const s of c.steps) if (s.id === S.step) return { c, s }; return {}; };
+  const stepOf = () => { for (const c of flowOf().chapters) for (const s of c.steps) if (s.id === S.step && !s.clip) return { c, s }; return {}; };
 
   const mount = async () => {
     const old = $('stage').firstChild; if (old) old.remove();
@@ -129,6 +129,17 @@
     $('stage').append(el);
     await window.IPD.mount(el);
     S.player = el.__ipd;
+    el.addEventListener('ipd:step', ({ detail }) => {
+      if (!el.isConnected) return;
+      if (S.step !== detail.id) {
+        flushText();
+        placing(false);
+        S.step = detail.id;
+        renderList();
+        renderPanel();
+        $('list').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+      }
+    });
     if (S.step && S.player.steps.has(S.step)) S.player.go(S.step, false);
   };
   const renderList = () => {
@@ -179,7 +190,7 @@
     $('warn').hidden = !w.length;
     $('warn').innerHTML = w.length ? `<b>문구·구성에서 확인할 것 ${w.length}건</b><ul>${w.map((x) => `<li>${x.replace(/</g, '&lt;')}</li>`).join('')}</ul>` : '';
   };
-  const pick = (id) => { S.step = id; if (S.player?.steps.has(id)) S.player.go(id, false); renderList(); renderPanel(); };
+  const pick = (id) => S.player?.go(id, false);
   const reload = async (keep) => {
     S.state = await api('state');
     if (!S.flow || !flowOf()) S.flow = S.state.flows[0].id;
@@ -190,16 +201,65 @@
     renderList(); renderPanel(); renderTheme(); renderWarn();
     await mount();
   };
-  const save = async (path, body, keep) => {
+  // 입력할 때 저장 대상을 고정한다. 응답을 기다리는 사이 같은 단계가 바뀌면 최신 초안도 이어서 보낸다.
+  const drafts = new Map();
+  let timer, writing;
+  const writeText = async () => {
     status('저장하는 중');
-    try { const r = await api(path, body); await reload(r.id || keep || S.step); status('저장했습니다'); }
-    catch (e) { status(e.message, true); }
+    try {
+      while (drafts.size) {
+        const [id, edit] = drafts.entries().next().value;
+        const r = await api('step', edit);
+        if (drafts.get(id) === edit) drafts.delete(id);
+        S.state.warn = r.warn;
+        renderWarn();
+      }
+      status('저장했습니다');
+      return true;
+    } catch (e) {
+      status(e.message, true);
+      return false;
+    } finally { writing = null; }
   };
+  const flushText = () => {
+    clearTimeout(timer);
+    if (!drafts.size) return true;
+    return writing ||= writeText();
+  };
+  $('say').addEventListener('input', () => {
+    const { s } = stepOf();
+    s.say = $('say').value;
+    drafts.set(s.id, { flow: S.flow, id: s.id, say: s.say });
+    renderCount();
+    $('list').querySelector('.on .t').textContent = s.say.replace(/\n/g, ' ');
+    // 문구만 바뀌면 재생기를 다시 열지 않는다. 선택과 입력 위치가 그대로 남는다.
+    const p = S.player;
+    p.current.hotspots[0].label = s.say;
+    p.renderHotspots(p.current, p.view?.L || 1);
+    status('저장 대기 중');
+    clearTimeout(timer);
+    timer = setTimeout(flushText, 700);
+  });
+  window.addEventListener('beforeunload', e => {
+    if (drafts.size) { e.preventDefault(); e.returnValue = true; }
+  });
+
+  // 주제 전환과 순서 변경 전에 이전 단계 번호로 보낼 문구를 모두 저장한다.
+  const change = async fn => {
+    document.body.inert = true;
+    try {
+      if (await flushText()) await fn();
+    } catch (e) { status(e.message, true); }
+    finally { $('flowSel').value = S.flow; document.body.inert = false; }
+  };
+  const save = (path, body) => change(async () => {
+    status('저장하는 중');
+    const r = await api(path, body);
+    await reload(r.id || S.step);
+    status('저장했습니다');
+  });
   const saveStep = (patch) => save('step', { flow: S.flow, id: S.step, ...patch });
   const saveTheme = (t) => save('theme', t);
-
-  let timer;
-  $('say').addEventListener('input', () => { renderCount(); clearTimeout(timer); timer = setTimeout(() => saveStep({ say: $('say').value }), 700); });
   $('dir').addEventListener('click', (e) => e.target.dataset.v && saveStep({ dir: e.target.dataset.v }));
   $('zoom').addEventListener('click', (e) => e.target.dataset.v != null && saveStep({ zoom: Number(e.target.dataset.v) || false }));
   $('unpin').onclick = () => saveStep({ pin: null });
@@ -211,7 +271,12 @@
   $('saveCh').onclick = () => save('chapter', { flow: S.flow, index: stepOf().c.index, why: $('why').value, closing: $('closing').value });
   $('accent').addEventListener('change', () => saveTheme({ accent: $('accent').value }));
   $('surface').addEventListener('change', () => saveTheme({ surface: $('surface').value }));
-  $('flowSel').addEventListener('change', async () => { S.flow = $('flowSel').value; S.step = null; await reload(); });
+  $('flowSel').addEventListener('change', () => change(async () => {
+    placing(false);
+    S.flow = $('flowSel').value;
+    S.step = null;
+    await reload();
+  }));
   // 핀 옮기기: 켜고 화면을 한 번 누르면 그 자리가 핀 위치가 된다(확대된 화면에서도 그림 기준 좌표로 바꿔 저장한다)
   const placing = (on) => { S.placing = on; $('stage').classList.toggle('placing', on); $('place').classList.toggle('primary', on); $('place').textContent = on ? '옮길 자리를 누르세요 (취소: Esc)' : '화면을 눌러 핀 옮기기'; };
   $('place').onclick = () => placing(!S.placing);
