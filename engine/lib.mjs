@@ -206,7 +206,11 @@ export const findSensitive = (text, words = [], allow = []) => {
   // allow: 살펴보고 괜찮다고 판단한 글자(showcase.json 의 sensitiveAllow). 패키지 이름처럼 꼴만 닮은 것을 적는다
   const add = (kind, v) => { if (!allow.some((a) => a.toLowerCase() === v.toLowerCase()) && !hits.some((h) => h.v === v)) hits.push({ kind, v: v.slice(0, 60) }); };
   for (const m of text.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi)) if (!/@example\.(com|org)$/i.test(m[0]) && !/@\d/.test(m[0])) add('이메일 꼴', m[0]);
-  for (const m of text.matchAll(/\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/g)) add('내부 IP 꼴', m[0]);
+  // 사설 IP: 점뿐 아니라 줄표·밑줄로 이은 꼴(ssh-192-168-0-10, node_10_0_3_7)도 찾는다. 구분자가 섞이거나 앞뒤에 숫자가 더 붙으면 날짜·버전으로 보고 넘긴다
+  for (const m of text.matchAll(/(?<![\d.])(\d{1,3})([.\-_])(\d{1,3})\2(\d{1,3})\2(\d{1,3})(?![\d]|[.\-_]\d)/g)) {
+    const [a, b, c, d] = [m[1], m[3], m[4], m[5]].map(Number);
+    if ([a, b, c, d].every((n) => n <= 255) && (a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31))) add('내부 IP 꼴', m[0]);
+  }
   for (const m of text.matchAll(/\b(?:eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{6,}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|xox[abp]-[\w-]{20,})\b/g)) add('키·토큰 꼴', m[0]);
   // 서버·노드 이름 꼴: 흔한 머리말 + 숫자(db02, Server34, web-01), 사내 주소 꼬리(.local .internal .corp .lan)
   for (const m of text.matchAll(/(?<![+./@\w-])(?:srv|server|host|node|db|was|web|app|api|vm|worker|master|prod|stg|dev|mysql|redis|kafka|nginx)[-_]?\d{1,4}\b(?!\.\d)/gi)) add('서버 이름 꼴', m[0]);
