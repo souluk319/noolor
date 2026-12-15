@@ -120,6 +120,7 @@ try {
 
   const sh = await tool('shots', { dir, flow: 'delay', chapter: 0 });
   ok('확인용 사진', /찍은 단계 \d+개/.test(sh.text), sh.text.trim().split('\n').pop());
+  ok('점검: 영상 속 화면은 민감 정보를 확인하지 않았다고 알린다', /영상 \d+개 속 화면은 글자를 읽지 않았다/.test(ch.text));
 
   const ed = await tool('editor', { dir, action: 'start' });
   const url = /에디터 (http:\S+)\/__editor/.exec(ed.text)?.[1];
