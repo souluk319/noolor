@@ -181,7 +181,7 @@ node engine/capture.mjs <쇼케이스 폴더> [세트…]
 node engine/build.mjs <쇼케이스 폴더>
 node engine/check.mjs <쇼케이스 폴더> [--quick] [--timeline]
 node engine/pinscan.mjs <쇼케이스 폴더>
-node engine/serve.mjs <쇼케이스 폴더> 4310      # 미리보기 / 와 에디터 /__editor
+node engine/serve.mjs <쇼케이스 폴더>           # 미리보기 / 와 에디터 /__editor (4310 부터 빈 포트, 뜬 주소를 알려 준다)
 ```
 
 ## 폴더

@@ -42,7 +42,7 @@ const TOOLS = [
   { name: 'productshow_shots', description: '눈으로 확인할 사진을 찍는다. 단계마다 재생기 화면을 png 로 남기므로, 에이전트가 그 파일을 직접 열어 말풍선 자리·가림·어색함을 본다. bare 는 말풍선을 가리고 화면만 찍는다.',
     inputSchema: { type: 'object', required: ['dir', 'flow'], properties: { dir: dirProp, flow: { type: 'string', description: '주제 id' }, steps: { type: 'array', items: { type: 'string' }, description: '단계 id 들(예: c0-3). 없으면 chapter 전체' }, chapter: { type: 'number', description: '챕터 번호(0부터)' }, mobile: { type: 'boolean' }, bare: { type: 'boolean' } } },
     run: (a) => ['shots.mjs', a.dir, a.flow, ...(a.steps || []), a.chapter != null && `--chapter=${a.chapter}`, a.mobile && '--mobile', a.bare && '--bare'] },
-  { name: 'productshow_editor', description: '미리보기와 에디터를 띄우거나 내린다. start 하면 주소 두 개를 돌려준다: 사람이 눌러 볼 미리보기, 문구·핀·색을 손으로 고치는 에디터. 사람이 에디터에서 고친 것은 showcase.json 에 저장되므로 에이전트는 다시 읽고 이어서 작업한다(덮어쓰지 않는다).',
+  { name: 'productshow_editor', description: '미리보기와 에디터를 띄우거나 내린다. start 하면 주소 두 개를 돌려준다(포트는 4310 부터 비어 있는 것을 알아서 고른다. port 를 주면 그 포트로만 뜬다): 사람이 눌러 볼 미리보기, 문구·핀·색을 손으로 고치는 에디터. 사람이 에디터에서 고친 것은 showcase.json 에 저장되므로 에이전트는 다시 읽고 이어서 작업한다(덮어쓰지 않는다).',
     inputSchema: { type: 'object', required: ['dir', 'action'], properties: { dir: dirProp, action: { type: 'string', enum: ['start', 'stop'] }, port: { type: 'number' } } }, run: null },
   { name: 'productshow_embed', description: '페이지에 넣기. 쓰는 파일만 사이트의 공개 폴더에 복사하고, page 를 주면 그 html 의 자리 표시(marker)를 섹션으로 바꾼 뒤 실제로 열어 뜨는지 확인한다. page 가 html 이 아니거나 없으면 넣을 코드를 돌려준다. 공개 전에 확인할 것(연습용 표시, 점검 문제)을 알려 주므로 그대로 사람에게 전한다.',
     inputSchema: { type: 'object', required: ['dir', 'site'], properties: { dir: dirProp, site: { type: 'string', description: '사이트의 공개 폴더 절대 경로' }, page: { type: 'string', description: '공개 폴더 안의 html 경로' }, flow: { type: 'string' }, all: { type: 'boolean', description: '주제 전부를 탭으로' }, marker: { type: 'string', description: '페이지에 적어 둔 자리 표시 글자' }, mode: { type: 'string', enum: ['inline', 'iframe'], description: '그 페이지의 스타일과 부딪히면 iframe' }, to: { type: 'string', description: '복사할 하위 폴더(기본 productshow/제품이름)' } } },
@@ -68,8 +68,8 @@ const editor = (a) => new Promise((done) => {
   if (a.action === 'stop') { if (cur) { cur.child.kill(); servers.delete(dir); } return done({ code: 0, out: cur ? '내렸습니다' : '떠 있는 것이 없습니다' }); }
   if (cur) return done({ code: 0, out: `이미 떠 있습니다\n미리보기 ${cur.url}/\n에디터 ${cur.url}/__editor` });
   if (!existsSync(join(dir, 'showcase.json'))) return done({ code: 1, out: 'showcase.json 이 없는 폴더입니다: ' + dir });
-  const port = a.port || 4310 + servers.size;
-  const child = spawn(process.execPath, [join(ENGINE, 'serve.mjs'), dir, String(port)], { cwd: ROOT, windowsHide: true });
+  // port 를 안 주면 serve.mjs 가 4310 부터 비어 있는 포트를 찾는다
+  const child = spawn(process.execPath, [join(ENGINE, 'serve.mjs'), dir, ...(a.port ? [String(a.port)] : [])], { cwd: ROOT, windowsHide: true });
   let out = '', settled = false;
   const finish = (r) => { if (!settled) { settled = true; done(r); } };
   child.stdout.on('data', (d) => { out += d; const m = /미리보기 (http:\/\/localhost:\d+)/.exec(out); if (m) { servers.set(dir, { child, url: m[1] }); finish({ code: 0, out: `미리보기 ${m[1]}/\n에디터 ${m[1]}/__editor\n사람에게 두 주소를 알려 준다. 다 쓰면 action: "stop" 으로 내린다(이 대화가 끝나면 자동으로 내려간다).` }); } });
