@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>productshow 시작 가이드</title>
+<style>
+  /* 색은 여기 변수만 바꾸면 된다 */
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1b1d22; --muted: #5d6370; --line: #e2e0d8;
+    --accent: #12806e; --accent-soft: #e3f3ef; --warn: #9a5b00; --warn-soft: #fdf3dc;
+    --code-bg: #16181d; --code-ink: #e9ebef; --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #131417; --panel: #1b1d22; --ink: #eceef2; --muted: #a2a8b4; --line: #2c2f37;
+      --accent: #4cc9b0; --accent-soft: #17332e; --warn: #f0b95a; --warn-soft: #33290f; --code-bg: #0c0d10; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.65;
+    font: 16px/1.65 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px 96px; display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 48px; }
+  header.top { grid-column: 1 / -1; padding: 56px 0 8px; }
+  header.top h1 { font-size: 34px; line-height: 1.25; margin: 0 0 12px; letter-spacing: -0.02em; }
+  header.top p { margin: 0; color: var(--muted); font-size: 18px; max-width: 40em; }
+  nav.toc { position: sticky; top: 24px; align-self: start; font-size: 14px; }
+  nav.toc a { display: block; padding: 7px 12px; color: var(--muted); text-decoration: none; border-left: 2px solid var(--line); }
+  nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); border-color: var(--accent); }
+  main section { padding-top: 40px; }
+  h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 .n { display: inline-block; min-width: 1.9em; color: var(--accent); font-variant-numeric: tabular-nums; }
+  h3 { font-size: 18px; margin: 28px 0 8px; }
+  p { margin: 10px 0; }
+  .lead { color: var(--muted); margin-top: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; margin: 16px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .two .card { margin: 0; }
+  .card h3 { margin-top: 0; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 2px 9px; border-radius: 99px; margin-bottom: 8px; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 16px 0; list-style: none; counter-reset: f; }
+  .flow li { counter-increment: f; background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px 6px 10px; font-size: 14px; }
+  .flow li::before { content: counter(f); display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; margin-right: 7px;
+    border-radius: 50%; background: var(--accent); color: var(--panel); font-size: 12px; font-weight: 700; }
+  .flow li.you { border-color: var(--accent); background: var(--accent-soft); }
+  ol.steps { padding-left: 0; list-style: none; counter-reset: s; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 0 0 18px 44px; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 30px; height: 30px; line-height: 30px; text-align: center;
+    border-radius: 50%; border: 1.5px solid var(--accent); color: var(--accent); font-weight: 700; font-size: 14px; }
+  ol.steps > li > b:first-child { display: block; margin-bottom: 2px; }
+  .cmd { position: relative; margin: 10px 0; }
+  pre { margin: 0; background: var(--code-bg); color: var(--code-ink); border-radius: 10px; padding: 14px 84px 14px 16px; overflow-x: auto;
+    font: 14px/1.6 "Cascadia Code", "D2Coding", Consolas, Menlo, monospace; white-space: pre; }
+  .cmd button { position: absolute; top: 8px; right: 8px; border: 1px solid #ffffff33; background: #ffffff14; color: var(--code-ink);
+    font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 7px; cursor: pointer; }
+  .cmd button:hover { background: #ffffff2b; }
+  .cmd button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  code { font: 0.9em "Cascadia Code", "D2Coding", Consolas, Menlo, monospace; background: var(--accent-soft); padding: 1px 6px; border-radius: 5px; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .say { border-left: 3px solid var(--accent); background: var(--panel); border-radius: 0 10px 10px 0; padding: 12px 16px; margin: 10px 0; }
+  .say small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+  .note { background: var(--warn-soft); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+  .note b { color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 12px 0; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  ul { padding-left: 20px; } li { margin: 4px 0; }
+  footer { grid-column: 1 / -1; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 20px; margin-top: 48px; }
+  @media (max-width: 820px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 16px 72px; } table { font-size: 14px; } th, td { padding: 8px 6px; } td code, p code, li code { word-break: break-all; } nav.toc { position: static; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 20px; }
+    nav.toc a { border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; } .two { grid-template-columns: 1fr; } header.top h1 { font-size: 28px; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>productshow 시작 가이드</h1>
+  <p>제품 주소를 주면, 방문자가 직접 눌러 보는 제품 쇼케이스를 AI 에이전트가 만들어 줍니다. 이 문서는 처음 연결하고 첫 쇼케이스를 만들 때까지의 순서입니다.</p>
+</header>
+
+<nav class="toc" aria-label="목차">
+  <a href="#what">1. 무엇을 하는 도구인가</a>
+  <a href="#prep">2. 준비물</a>
+  <a href="#install">3. 처음 한 번 설치</a>
+  <a href="#connect">4. 에이전트에 연결</a>
+  <a href="#use">5. 쇼케이스 만들기</a>
+  <a href="#edit">6. 손으로 다듬기</a>
+  <a href="#login">7. 로그인이 있는 제품</a>
+  <a href="#stuck">8. 막혔을 때</a>
+  <a href="#rules">9. 꼭 지킬 것</a>
+</nav>
+
+<main>
+
+<section id="what">
+  <h2><span class="n">1.</span>무엇을 하는 도구인가</h2>
+  <p class="lead">실제 제품 화면 위에 말풍선이 붙고, 말풍선을 따라 누르면 다음 화면으로 넘어가는 클릭형 데모를 만듭니다. 제품 소개 페이지의 "직접 눌러 보세요" 자리에 들어가는 섹션입니다.</p>
+  <p>코드는 직접 만지지 않습니다. AI 에이전트에게 제품 주소를 주면 에이전트가 아래 순서로 일하고, 중간에 두 번 사람에게 확인을 받습니다.</p>
+  <ol class="flow">
+    <li>제품 둘러보기</li><li class="you">구성안 확인 (내가)</li><li>화면 찍기</li><li>엮기</li><li>제품 색 입히기</li><li>점검</li><li class="you">초안 보고 다듬기 (내가)</li><li>페이지에 넣기</li>
+  </ol>
+  <p>이 폴더에는 두 가지가 들어 있고, 둘 다 에이전트에 연결해야 합니다.</p>
+  <div class="two">
+    <div class="card"><span class="tag">스킬</span><h3>에이전트가 읽는 절차서</h3><p>무엇을 어떤 순서로 할지, 어디서 사람에게 물을지, 말풍선 문구를 어떻게 쓸지가 적혀 있습니다.</p></div>
+    <div class="card"><span class="tag">MCP 서버</span><h3>에이전트가 쓰는 도구 13개</h3><p>둘러보기, 찍기, 엮기, 색 뽑기, 점검, 에디터 띄우기, 페이지에 넣기를 실제로 실행합니다.</p></div>
+  </div>
+  <p>스킬만 있으면 순서는 알지만 손이 없고, MCP 서버만 있으면 손은 있지만 순서를 모릅니다.</p>
+</section>
+
+<section id="prep">
+  <h2><span class="n">2.</span>준비물</h2>
+  <table>
+    <tr><th>필요한 것</th><th>왜</th><th>없으면</th></tr>
+    <tr><td><b>Node.js 18 이상</b></td><td>도구가 이것으로 돌아갑니다</td><td><a href="https://nodejs.org">nodejs.org</a> 에서 LTS 설치</td></tr>
+    <tr><td><b>AI 에이전트</b></td><td>Claude Code 또는 Codex</td><td>둘 중 쓰는 것 하나면 됩니다</td></tr>
+    <tr><td><b>ffmpeg</b></td><td>화면이 넘어가는 영상을 만듭니다</td><td>Windows: <code>winget install ffmpeg</code><br>Mac: <code>brew install ffmpeg</code></td></tr>
+    <tr><td><b>제품 주소</b></td><td>쇼케이스로 만들 제품</td><td>가능하면 연습용(스테이징·데모) 주소</td></tr>
+  </table>
+  <p>아래 명령은 전부 <b>이 폴더에서 연 터미널</b>에 붙여 넣습니다.</p>
+  <ul>
+    <li><b>Windows</b>: 탐색기에서 이 폴더를 열고, 빈 곳을 오른쪽 클릭 → "터미널에서 열기"</li>
+    <li><b>Mac</b>: Finder에서 이 폴더를 오른쪽 클릭 → "폴더에서 새로운 터미널 열기"</li>
+  </ul>
+</section>
+
+<section id="install">
+  <h2><span class="n">3.</span>처음 한 번 설치</h2>
+  <p class="lead">폴더를 받은 뒤 한 번만 합니다. 몇 분 걸립니다.</p>
+  <div class="cmd"><pre><code>npm install
+npx playwright install chromium firefox webkit</code></pre></div>
+  <p>다 됐는지 확인합니다. 빠진 것이 있으면 무엇을 깔아야 하는지 알려 줍니다.</p>
+  <div class="cmd"><pre><code>node engine/doctor.mjs</code></pre></div>
+</section>
+
+<section id="connect">
+  <h2><span class="n">4.</span>에이전트에 연결</h2>
+  <p class="lead">쓰는 에이전트 한쪽만 하면 됩니다. 한 번 연결하면 어느 폴더에서든 부를 수 있습니다.</p>
+
+  <div class="card">
+    <span class="tag">Claude Code</span>
+    <h3>플러그인으로 한 번에 연결</h3>
+    <p>스킬과 MCP 서버가 같이 들어갑니다.</p>
+    <div class="cmd"><pre><code>claude plugin marketplace add ./
+claude plugin install productshow@cywell-tools</code></pre></div>
+    <p>연결됐는지 확인합니다. 두 번째 줄 결과에 <code>productshow … Connected</code> 가 보이면 됩니다.</p>
+    <div class="cmd"><pre><code>claude plugin list
+claude mcp list</code></pre></div>
+    <p>부를 때는 대화창에 <code>/productshow</code> 를 씁니다.</p>
+  </div>
+
+  <div class="card">
+    <span class="tag">Codex</span>
+    <h3>설치 스크립트 한 줄</h3>
+    <p>스킬을 복사하고 MCP 서버 설정을 적어 줍니다.</p>
+    <div class="cmd"><pre><code>node codex/install.mjs --user</code></pre></div>
+    <p>연결됐는지 확인합니다. 목록에 <code>productshow</code> 가 보이면 됩니다.</p>
+    <div class="cmd"><pre><code>codex mcp list</code></pre></div>
+    <p>부를 때는 대화창에 <code>$productshow</code> 를 씁니다. 화면을 찍거나 파일을 만드는 도구는 Codex가 승인을 물으니 허용해 주세요.</p>
+  </div>
+
+  <div class="card">
+    <span class="tag">그 밖의 에이전트</span>
+    <h3>MCP 설정에 직접 넣기</h3>
+    <p>Cursor, Claude Desktop처럼 MCP를 지원하는 에이전트는 그 에이전트의 MCP 설정에 아래를 넣습니다. <code>&lt;폴더&gt;</code> 는 이 폴더의 전체 경로로 바꿉니다.</p>
+    <div class="cmd"><pre><code>{
+  "mcpServers": {
+    "productshow": { "command": "node", "args": ["&lt;폴더&gt;/mcp/server.mjs"] }
+  }
+}</code></pre></div>
+    <p>이런 에이전트에서는 첫 마디를 이렇게 시작합니다.</p>
+    <div class="say"><small>첫 마디</small>productshow_playbook 도구로 절차서를 먼저 읽고, 그 순서대로 https://제품주소 의 쇼케이스를 만들어 줘</div>
+    <p>이 방식은 Claude Code와 Codex에서만 실제로 돌려 봤습니다.</p>
+  </div>
+
+  <div class="note"><b>폴더를 옮기면 다시 연결합니다.</b> 연결은 이 폴더의 위치를 기억합니다. 폴더를 다른 곳으로 옮겼다면 위 명령을 새 위치에서 한 번 더 실행하세요.</div>
+</section>
+
+<section id="use">
+  <h2><span class="n">5.</span>쇼케이스 만들기</h2>
+  <p class="lead">작업할 프로젝트 폴더(쇼케이스를 넣을 페이지가 있는 곳)에서 에이전트를 열고 시작합니다.</p>
+  <ol class="steps">
+    <li><b>제품 주소와 넣을 자리를 말합니다</b>
+      <div class="say"><small>Claude Code</small>/productshow https://staging.우리제품.com 소개 페이지의 '직접 눌러 보세요' 자리에 넣어 줘</div>
+      <div class="say"><small>Codex</small>$productshow https://staging.우리제품.com 소개 페이지의 '직접 눌러 보세요' 자리에 넣어 줘</div>
+    </li>
+    <li><b>에이전트가 묻는 것에 답합니다</b>
+      없는 것만 묻습니다. 보통 세 가지입니다: 그 주소가 연습용 환경인지, 로그인이 필요하면 어떻게 할지, 이 쇼케이스를 누가 보는지(실무자인지 결정하는 사람인지).
+    </li>
+    <li><b>구성안을 확인합니다</b>
+      에이전트가 제품을 둘러본 뒤 "어떤 주제를 몇 챕터로, 어떤 화면을 어떤 순서로 보여 줄지"를 글로 가져옵니다. 빼거나 바꿀 것을 말하면 고칩니다. 여기서 확정해야 찍기를 시작합니다.
+    </li>
+    <li><b>기다립니다</b>
+      화면을 찍고, 엮고, 제품의 고유 색을 뽑아 입히고, 6가지 브라우저 환경에서 점검합니다. 챕터 수에 따라 몇 분에서 수십 분 걸립니다.
+    </li>
+    <li><b>초안을 눌러 봅니다</b>
+      에이전트가 주소 두 개를 줍니다. 하나는 방문자가 보게 될 미리보기, 하나는 손으로 고치는 에디터입니다. 끝까지 눌러 보고 어색한 곳을 말하거나 직접 고칩니다.
+    </li>
+    <li><b>페이지에 넣습니다</b>
+      "이대로 넣어 줘"라고 하면 재생에 필요한 파일만 내 페이지 폴더로 복사하고 섹션을 끼웁니다.
+    </li>
+  </ol>
+  <h3>이미 만든 쇼케이스를 고칠 때</h3>
+  <p>같은 명령으로 말하면 됩니다. 처음부터 다시 만들지 않고 고칠 곳만 고칩니다.</p>
+  <div class="say"><small>예</small>/productshow 두 번째 챕터 말풍선이 너무 길어. 전부 두 줄로 줄여 줘</div>
+  <div class="say"><small>예</small>/productshow 대시보드 화면이 바뀌었어. 그 챕터만 다시 찍어 줘</div>
+  <div class="say"><small>예</small>/productshow 강조색을 우리 브랜드 보라색 #6d4aff 로 바꿔 줘</div>
+</section>
+
+<section id="edit">
+  <h2><span class="n">6.</span>손으로 다듬기</h2>
+  <p class="lead">에디터는 에이전트에게 말로 시키기 번거로운 미세 조정을 직접 하는 화면입니다. 고친 것은 바로 저장되고, 에이전트는 그 위에서 이어서 일합니다.</p>
+  <p>에이전트에게 "에디터 띄워 줘"라고 하면 주소를 줍니다. 직접 띄우려면 쇼케이스 폴더를 지정합니다.</p>
+  <div class="cmd"><pre><code>node engine/serve.mjs &lt;쇼케이스 폴더&gt; 4310</code></pre></div>
+  <p>그 뒤 브라우저에서 <code>http://localhost:4310/</code> (미리보기)와 <code>http://localhost:4310/__editor</code> (에디터)를 엽니다.</p>
+  <table>
+    <tr><th>고칠 수 있는 것</th><th>방법</th></tr>
+    <tr><td>말풍선 문구</td><td>글자를 바로 고칩니다. 한 줄 16자 안팎, 최대 3줄이 보기 좋습니다</td></tr>
+    <tr><td>핀 위치</td><td>화면에서 원하는 자리를 누릅니다. "자동 위치"로 되돌릴 수 있습니다</td></tr>
+    <tr><td>가리킬 요소</td><td>목록에서 다른 요소를 고르면 핀이 그 요소로 갑니다</td></tr>
+    <tr><td>말풍선 방향, 확대</td><td>단계마다 고릅니다</td></tr>
+    <tr><td>단계 순서, 지우기, 넣기</td><td>같은 화면 안에서 앞뒤로 옮기거나, 설명 단계를 하나 더 넣습니다</td></tr>
+    <tr><td>챕터 제목·소개 문구</td><td>챕터 화면에서 고칩니다</td></tr>
+    <tr><td>색</td><td>강조색과 판 색을 고릅니다. 미리보기에 바로 반영됩니다</td></tr>
+  </table>
+  <p>새 화면이 필요하거나 화면 순서 자체를 바꾸는 일은 에디터로 안 됩니다. 에이전트에게 말하세요(다시 찍어야 합니다).</p>
+</section>
+
+<section id="login">
+  <h2><span class="n">7.</span>로그인이 있는 제품</h2>
+  <p class="lead">두 가지 방법이 있습니다. 에이전트가 상황을 보고 어느 쪽으로 할지 묻습니다.</p>
+  <div class="two">
+    <div class="card"><span class="tag">연습용 환경</span><h3>테스트 계정 맡기기</h3><p>쇼케이스 폴더의 <code>.env</code> 파일에 테스트 계정을 적어 두면 도구가 로그인합니다. 계정 값은 대화창에 붙여 넣지 말고 파일에만 적습니다.</p></div>
+    <div class="card"><span class="tag">운영 주소 · SSO · 2단계 인증</span><h3>직접 로그인하기</h3><p>에이전트가 브라우저 창을 띄웁니다. 그 창에서 평소처럼 로그인하면 창이 알아서 닫히고, 도구는 로그인된 상태만 이어받습니다. 비밀번호는 도구도 에이전트도 보지 않습니다.</p></div>
+  </div>
+  <p>어느 쪽이든 도구는 제품에서 <b>읽기만</b> 합니다. 로그인 뒤에는 조회 요청만 내보내고, 저장·삭제·승인 같은 버튼은 누르지 않습니다.</p>
+</section>
+
+<section id="stuck">
+  <h2><span class="n">8.</span>막혔을 때</h2>
+  <table>
+    <tr><th>증상</th><th>해결</th></tr>
+    <tr><td><code>/productshow</code> 가 안 뜬다</td><td>4번 연결을 다시 합니다. 폴더를 옮겼다면 새 위치에서 다시 실행합니다. Claude Code를 껐다 켭니다</td></tr>
+    <tr><td>도구가 없다고 한다</td><td><code>claude mcp list</code> (또는 <code>codex mcp list</code>)에 productshow가 있는지 봅니다. 없으면 4번을 다시 합니다</td></tr>
+    <tr><td>브라우저가 없다, 영상이 안 만들어진다</td><td><code>node engine/doctor.mjs</code> 가 무엇이 빠졌는지 알려 줍니다. 3번 설치와 ffmpeg를 확인합니다</td></tr>
+    <tr><td>메뉴를 못 찾았다고 한다</td><td>접속을 막는 화면이나 사람 확인 화면(로봇이 아닙니다)이 뜬 것일 수 있습니다. 이 경우 도구는 멈추고 우회하지 않습니다. 다른 주소(연습용 환경)를 쓰세요</td></tr>
+    <tr><td>핀이 글자를 가린다</td><td>에이전트에게 "핀이 글자를 가리는 곳 찾아서 고쳐 줘"라고 하거나, 에디터에서 핀 자리를 눌러 옮깁니다</td></tr>
+    <tr><td>화면에 실제 이름·서버 이름이 보인다</td><td>에이전트에게 무엇을 가릴지 말하면 바꿔서 다시 찍습니다. 사람 이름과 고객사 이름은 도구가 스스로 알아채지 못하니 꼭 직접 훑어보세요</td></tr>
+    <tr><td>도구가 제대로 도는지 모르겠다</td><td><code>npm run selftest</code> 를 실행합니다. 폴더에 든 견본 제품으로 전 과정을 돌려 보고 통과 여부를 알려 줍니다</td></tr>
+  </table>
+</section>
+
+<section id="rules">
+  <h2><span class="n">9.</span>꼭 지킬 것</h2>
+  <ul>
+    <li><b>계정과 로그인 상태는 남에게 주지 않습니다.</b> 쇼케이스 폴더의 <code>.env</code> 와 작업 폴더(<code>.work</code>) 안의 <code>session.json</code> 은 로그인에 쓰입니다. 폴더를 통째로 넘기지 말고, "페이지에 넣기"로 나온 결과물만 공유하세요</li>
+    <li><b>공개 전에 화면을 직접 봅니다.</b> 이메일·IP·키·서버 이름 꼴은 도구가 찾지만, 사람 이름·고객사 이름·그림 속 글자는 찾지 못합니다</li>
+    <li><b>운영 화면을 찍었다면 내부에서만 씁니다.</b> 실제 수치가 그대로 찍힙니다. 밖에 내보낼 쇼케이스는 연습용 환경에서 찍으세요</li>
+    <li><b>다시 찍어도 예전 것은 남습니다.</b> 도구가 이전 화면을 백업 폴더에 보관합니다</li>
+  </ul>
+  <p>더 자세한 내용은 같은 폴더의 <code>README.md</code> (연결법·도구 목록)와 <code>skills/productshow/playbook.md</code> (에이전트가 따르는 절차 전문)에 있습니다.</p>
+</section>
+
+</main>
+
+<footer>productshow 0.1.0 · 이 문서는 폴더 안의 <code>GUIDE.html</code> 입니다. 인터넷 없이 열립니다.</footer>
+</div>
+
+<script>
+  // 명령 상자마다 복사 버튼을 붙인다
+  for (const box of document.querySelectorAll('.cmd')) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '복사';
+    b.addEventListener('click', async () => {
+      const text = box.querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(text); }
+      catch { const r = document.createRange(); r.selectNodeContents(box.querySelector('code')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); s.removeAllRanges(); }
+      b.textContent = '복사됨'; setTimeout(() => { b.textContent = '복사'; }, 1400);
+    });
+    box.append(b);
+  }
+</script>
+</body>
+</html>
