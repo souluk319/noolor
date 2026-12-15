@@ -170,6 +170,18 @@ for (const t of targets) {
   for (const b of r.errors.slice(0, 6)) say('    !', b);
 }
 
+// 페이지에 없는 주제: 점검은 페이지에 있는 재생기만 열므로, showcase.json 의 주제가 빠지면 그 주제는 통째로 확인되지 않는다
+const ranFlows = Object.values(report.browsers).find((b) => b.flows)?.flows;
+if (ranFlows) {
+  const missing = sc.cfg.flows.map((f) => f.id).filter((id) => !ranFlows[id]);
+  report.missingFlows = missing;
+  if (missing.length && pageName === 'index.html') {
+    problems += missing.length;
+    say(`✘ 페이지에 없는 주제: ${missing.join(', ')} (점검하지 못함. 다시 엮으면 미리보기 페이지에 탭이 생긴다. 사람이 고친 페이지면 탭을 직접 넣는다)`);
+  } else if (missing.length) report.notChecked.push(`${pageName} 에 없는 주제 ${missing.join(', ')} 는 점검하지 못함(이 페이지에 일부 주제만 넣었다면 괜찮다)`);
+  else say(`✔ 주제: ${sc.cfg.flows.length}개 모두 페이지에서 열었다`);
+}
+
 // 진행 표시의 칸: k번째 칸을 누르면 k번째 단계로 가는가(실제 마우스로)
 if (flags.has('--timeline')) {
   const b = await chromium.launch(); let bad = 0, clicks = 0, skipped = 0;
@@ -254,9 +266,12 @@ for (const key of usedShots) {
 }
 if (noText.size) report.notChecked.push(`민감 정보: ${[...noText].join(', ')} 세트는 찍을 때 화면 글자를 남기지 않아 확인하지 못함(이 도구로 다시 찍으면 확인된다)`);
 report.notChecked.push('민감 정보: 그림 속 글자(사진·로고 안)는 읽지 못한다. 사람 이름·고객사 이름은 showcase.json 의 sensitive 에 적어 둔 것만 찾는다');
+// 영상은 정지 화면 사이를 지나가며 다른 목록·메뉴를 잠깐 보여 줄 수 있는데, 그 글자는 남기지 않아 읽지 못한다
+const usedClips = new Set(flowsOf().flatMap((f) => f.steps.filter((s) => s.type === 'video').map((s) => s.src)));
+if (usedClips.size) report.notChecked.push(`민감 정보: 영상 ${usedClips.size}개 속 화면은 글자를 읽지 않았다(앞뒤 정지 화면만 확인). 영상은 사람이 장면을 넘겨 보며 확인한다`);
 report.files.sensitive = sens;
 problems += sens.length;
-say(`${sens.length ? '✘' : '✔'} 민감 정보처럼 생긴 글자: ${sens.length}건 (확인한 화면 ${usedShots.size - [...usedShots].filter((k) => noText.has(k.split('/')[0])).length}/${usedShots.size})`);
+say(`${sens.length ? '✘' : '✔'} 민감 정보처럼 생긴 글자: ${sens.length}건 (확인한 화면 ${usedShots.size - [...usedShots].filter((k) => noText.has(k.split('/')[0])).length}/${usedShots.size}${usedClips.size ? ` · 영상 ${usedClips.size}개는 확인하지 않음` : ''})`);
 sens.slice(0, 15).forEach((j) => say('    ·', j));
 
 report.problems = problems;

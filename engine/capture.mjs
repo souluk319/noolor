@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { forbidRe, hasFfmpeg, loadShowcase, loc as locOf, login, makeReady, openBrowser, q, retime, say } from './lib.mjs';
+import { scanNames } from './name-scan.mjs';
 
 const [dirArg, ...only] = process.argv.slice(2);
 const sc = loadShowcase(dirArg);
@@ -45,6 +46,11 @@ const shot = async (st) => {
   await page.mouse.move(1, 1);
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(out, `${st.name}.jpg`), type: 'jpeg', quality: 86 });
+  const names = await page.evaluate(scanNames, cfg.sensitiveAllow || []);
+  if (names.length) {
+    const places = names.slice(0, 8).map(({ kind, x, y }) => `${kind} (${x}, ${y})`);
+    meta.failed.push(`${st.name}: 이름 후보 ${names.length}곳 · ${places.join(', ')} · 왼쪽 위 기준 CSS px. mask 또는 maskCss로 가린 뒤 다시 찍으세요`);
+  }
   const boxes = {};
   for (const [k, spec] of Object.entries(st.targets || {})) { try { boxes[k] = await boxOf(L(spec)); } catch (e) { boxes[k] = null; } }
   meta.shots[st.name] = boxes;
@@ -55,7 +61,7 @@ const shot = async (st) => {
   writeFileSync(join(tdir, `${st.name}.txt`), text);
   const miss = Object.entries(boxes).filter(([, v]) => !v).map(([k]) => k);
   if (miss.length) meta.failed.push(`${st.name}: 위치를 못 읽은 요소 ${miss.join(', ')}`);
-  say('shot', st.name, miss.length ? 'MISSING: ' + miss.join(',') : 'ok');
+  say('shot', st.name, miss.length ? 'MISSING: ' + miss.join(',') : names.length ? '이름 확인 필요' : 'ok');
 };
 
 // 누르기 전에 확인한다: 무언가를 바꾸는 버튼이면 멈춘다

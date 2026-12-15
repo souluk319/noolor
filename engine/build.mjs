@@ -1,6 +1,7 @@
 // 엮기: showcase.json 의 flows(주제 → 챕터 → 단계)와 찍을 때 읽어 둔 요소 위치로 재생 파일(flows/*.json)을 만든다.
 // 실행: node engine/build.mjs <쇼케이스 폴더>
 // 핀 좌표는 손으로 적지 않는다. 단계에 "어느 화면의 어느 요소"만 적으면 위치는 meta.json 에서 가져온다.
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadShowcase, ROOT, say, syncPlayer } from './lib.mjs';
@@ -151,12 +152,25 @@ export const build = (dirArg) => {
 
   syncPlayer(dir);
   writeFileSync(join(sc.work, 'stepmap.json'), JSON.stringify(stepmap));
-  // 미리보기 페이지: 없을 때만 만든다(사람이 꾸민 페이지를 덮어쓰지 않는다). embed.html 은 액자 방식으로 넣을 때 쓰는 한 장짜리다
+  // 미리보기 페이지: 이 도구가 만든 그대로면 다시 만든다(주제가 늘면 탭도 는다). 사람이 고친 페이지는 덮지 않고 빠진 주제만 알린다.
+  // 만든 내용의 지문을 .work/preview.json 에 남겨 "손대지 않았나"를 가린다. embed.html 은 액자 방식으로 넣을 때 쓰는 한 장짜리다
   const fill = (t) => t.replaceAll('{{NAME}}', cfg.product.name || '').replaceAll('{{RATIO}}', `${W} / ${H}`)
     .replaceAll('{{COUNT}}', String(cfg.flows.length))
     .replaceAll('{{TABS}}', cfg.flows.map((f) => `<li><button class="ipd-tab" role="tab"><span class="txt"><strong>${f.tab || f.title}</strong><span>${f.tabNote || f.subtitle || ''}</span></span></button></li>`).join('\n      '))
     .replaceAll('{{PANELS}}', cfg.flows.map((f) => `<div class="ipd-panel"><div class="ipd-player" data-flow="flows/${f.id}.json"></div></div>`).join('\n      '));
-  if (!existsSync(join(dir, 'index.html'))) writeFileSync(join(dir, 'index.html'), fill(readFileSync(join(ROOT, 'templates', 'index.html'), 'utf8')));
+  const page = join(dir, 'index.html'), mark = join(sc.work, 'preview.json');
+  const html = fill(readFileSync(join(ROOT, 'templates', 'index.html'), 'utf8'));
+  const sum = (t) => createHash('sha256').update(t).digest('hex');
+  const made = existsSync(mark) ? JSON.parse(readFileSync(mark, 'utf8')).sha256 : null;
+  const cur = existsSync(page) ? readFileSync(page, 'utf8') : null;
+  if (cur === null || cur === html || sum(cur) === made) {
+    if (cur !== html) writeFileSync(page, html);
+    mkdirSync(sc.work, { recursive: true });
+    writeFileSync(mark, JSON.stringify({ sha256: sum(html) }));
+  } else {
+    const miss = cfg.flows.filter((f) => !cur.includes(`flows/${f.id}.json`)).map((f) => f.id);
+    if (miss.length) warn.push(`미리보기 페이지(index.html)에 주제 ${miss.join(', ')} 가 없습니다. 사람이 고친 페이지라 덮지 않았습니다. 탭을 직접 넣거나, index.html 을 지우고 다시 엮으면 새로 만듭니다`);
+  }
   writeFileSync(join(dir, 'embed.html'), fill(readFileSync(join(ROOT, 'templates', 'embed.html'), 'utf8')));
   return { flows: cfg.flows.map((f) => f.id), stills, clips, warn, dir };
 };

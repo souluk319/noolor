@@ -2,9 +2,11 @@
 // 사람이 쓰는 길과 똑같이 MCP 서버를 띄워 도구만 불러서 한다: init → explore → capture → theme → build → check → shots → editor → embed.
 // 실행: npm run selftest [-- --full]   (--full 이면 점검을 6가지 환경 전부에서 한다)
 // 결과물은 지우지 않는다: examples/sample-showcase/, examples/sample-site/
-import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { build } from './build.mjs';
 import { createInterface } from 'node:readline';
 import { ROOT, findSensitive } from './lib.mjs';
 import { startServer } from './serve.mjs';
@@ -118,12 +120,29 @@ try {
   const flow = JSON.parse(readFileSync(join(dir, 'flows', 'delay.json'), 'utf8'));
   ok('엮은 결과에 뽑은 색이 들어 있다', flow.theme.accent === JSON.parse(readFileSync(join(dir, 'showcase.json'), 'utf8')).theme.accent);
 
+  // 미리보기 페이지: 주제를 더하면 손대지 않은 페이지에는 탭이 생기고, 사람이 고친 페이지는 남기고 빠진 주제를 알린다(견본을 임시 폴더에 복사해서 본다)
+  {
+    const tmp = mkdtempSync(join(tmpdir(), 'ps-preview-'));
+    cpSync(dir, tmp, { recursive: true, filter: (f) => !/[\\/]\.env$/.test(f) });
+    const tc = JSON.parse(readFileSync(join(tmp, 'showcase.json'), 'utf8'));
+    const add = (id) => { tc.flows.push({ ...tc.flows[0], id, tab: id }); writeFileSync(join(tmp, 'showcase.json'), JSON.stringify(tc, null, 2)); };
+    build(tmp); add('more');
+    build(tmp);
+    ok('엮기: 주제를 더하면 손대지 않은 미리보기 페이지에 탭이 생긴다', readFileSync(join(tmp, 'index.html'), 'utf8').includes('flows/more.json'));
+    writeFileSync(join(tmp, 'index.html'), readFileSync(join(tmp, 'index.html'), 'utf8').replace('</h1>', '</h1><p>사람이 넣은 글</p>'));
+    add('extra');
+    const o = build(tmp), kept = readFileSync(join(tmp, 'index.html'), 'utf8');
+    ok('엮기: 사람이 고친 미리보기 페이지는 덮지 않고 빠진 주제를 알린다', kept.includes('사람이 넣은 글') && !kept.includes('flows/extra.json') && o.warn.some((w) => w.includes('extra')));
+    rmSync(tmp, { recursive: true, force: true });
+  }
   const ch = await tool('check', full ? { dir, timeline: true } : { dir, quick: true });
   ok(`점검: 문제 0 (${full ? '6가지 환경 + 칸 누르기' : '크롬 큰 화면'})`, /문제 0건/.test(ch.text) && !ch.isError, ch.text.split('\n').filter((l) => /^[✔✘]/.test(l)).join(' | ').slice(0, 300));
   if (!/문제 0건/.test(ch.text)) console.log(ch.text);
+  ok('점검: showcase.json 의 주제를 모두 페이지에서 열었다', /주제: \d+개 모두 페이지에서 열었다/.test(ch.text));
 
   const sh = await tool('shots', { dir, flow: 'delay', chapter: 0 });
   ok('확인용 사진', /찍은 단계 \d+개/.test(sh.text), sh.text.trim().split('\n').pop());
+  ok('점검: 영상 속 화면은 민감 정보를 확인하지 않았다고 알린다', /영상 \d+개 속 화면은 글자를 읽지 않았다/.test(ch.text));
 
   const ed = await tool('editor', { dir, action: 'start' });
   const url = /에디터 (http:\S+)\/__editor/.exec(ed.text)?.[1];
@@ -154,6 +173,23 @@ try {
     ok('에디터 페이지가 열린다', page.includes('쇼케이스 다듬기'));
     ok('showcase.json·계정 파일은 내보내지 않는다', (await fetch(`${url}/showcase.json`)).status !== 200 && (await fetch(`${url}/.env`)).status !== 200);
     await tool('editor', { dir, action: 'stop' });
+  }
+
+  // 핀 고치기: 견본 사본에서 핀 둘을 글자 한가운데에 두고, 하나에는 사람이 pin 을 적는다. --fix 는 앞의 둘만 빈자리로 옮긴다
+  {
+    const tmp = mkdtempSync(join(tmpdir(), 'ps-pinfix-'));
+    cpSync(dir, tmp, { recursive: true, filter: (f) => !/[\\/]\.env$/.test(f) });
+    const tc = JSON.parse(readFileSync(join(tmp, 'showcase.json'), 'utf8')), st = tc.flows[0].chapters[0].steps;
+    const i = (shot, k = 0) => st.findIndex((x) => x.shot === shot && !x.press && (k-- === 0));
+    const a = i('02-late'), b2 = i('05-found'), h = i('03-order', 1);
+    st[a].at = ['rowReason~']; st[b2].at = ['state']; st[h].at = ['reason']; st[h].pin = [0.2, 0.224];
+    writeFileSync(join(tmp, 'showcase.json'), JSON.stringify(tc, null, 2));
+    spawnSync(process.execPath, [join(ROOT, 'engine', 'build.mjs'), tmp]);
+    const r = spawnSync(process.execPath, [join(ROOT, 'engine', 'pinscan.mjs'), tmp, '--fix'], { encoding: 'utf8' });
+    const after = JSON.parse(readFileSync(join(tmp, 'showcase.json'), 'utf8')).flows[0].chapters[0].steps;
+    ok('핀 고치기: 글자 위의 핀을 요소 바깥 빈자리로 옮긴다', after[a].at.length === 4 && after[b2].at.length === 4 && /옮긴 핀 2개/.test(r.stdout), (r.stdout.match(/고치기:.*/) || [r.stderr.slice(0, 120)])[0]);
+    ok('핀 고치기: 사람이 적은 pin 은 건드리지 않는다', JSON.stringify(after[h].pin) === '[0.2,0.224]' && after[h].at.length === 1);
+    rmSync(tmp, { recursive: true, force: true });
   }
 
   const em = await tool('embed', { dir, site, page: 'index.html', marker: '<!-- productshow -->' });
