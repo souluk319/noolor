@@ -52,14 +52,15 @@
 
   .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px 110px; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 64px; }
 
-  /* 가장 쉬운 방법: 코발트 판. 위 밤색 판에 반쯤 걸친다 */
-  .quick { grid-column: 1 / -1; margin-top: -36px; background: #2743e0; color: #ffffff; border-radius: 18px; padding: 30px 34px 32px;
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px 44px; align-items: center; box-shadow: 0 24px 48px -24px #2743e099; }
-  .quick .tag { background: #ffffff26; color: inherit; }
+  /* 가장 쉬운 방법: 흰 판. 위 밤색 판에 반쯤 걸친다. 파랑은 꼬리표와 왼쪽 선에만 쓴다 */
+  .quick { grid-column: 1 / -1; margin-top: -36px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 30px 34px 32px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px 44px; align-items: center; position: relative; overflow: hidden;
+    box-shadow: 0 1px 0 #ffffff inset, 0 24px 48px -28px #15172059, 0 2px 6px #1517200d; }
+  .quick::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--primary); }
   .quick h2 { font-size: 26px; margin: 6px 0 8px; letter-spacing: -0.025em; font-weight: 800; }
-  .quick p { margin: 0; color: #e6eaff; font-size: 15.5px; } .quick p b { color: #fff; } .quick p + p { margin-top: 10px; }
-  .quick a { color: inherit; font-weight: 600; } .quick code { background: #ffffff26; color: inherit; }
-  .quick .cmd { margin: 0 0 12px; } .quick pre code { background: none; } .quick pre { background: #0b1240; border-color: #ffffff26; font-size: 15px; padding-top: 18px; padding-bottom: 18px; }
+  .quick p { margin: 0; font-size: 15.5px; } .quick p + p { margin-top: 10px; }
+  .quick a { font-weight: 600; }
+  .quick .cmd { margin: 0 0 12px; } .quick pre { font-size: 15px; padding-top: 18px; padding-bottom: 18px; }
 
   nav.toc { position: sticky; top: 28px; align-self: start; font-size: 14px; padding-top: 56px; }
   nav.toc::before { content: "순서"; display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; color: var(--muted); margin: 0 0 10px 14px; }
@@ -149,7 +150,7 @@
   <div>
     <span class="tag">가장 쉬운 방법</span>
     <h2>귀찮으면 에이전트에게 맡기세요</h2>
-    <p>설치와 연결을 직접 하지 않아도 됩니다. 쓰는 에이전트(Claude Code, Codex)를 열고 <b style="color:inherit">이 폴더의 경로</b>와 함께 한마디만 하세요.</p>
+    <p>설치와 연결을 직접 하지 않아도 됩니다. 쓰는 에이전트(Claude Code, Codex)를 열고 <b>이 폴더의 경로</b>와 함께 한마디만 하세요.</p>
   </div>
   <div>
     <div class="cmd"><pre><code>이거 연동해 줘: C:\받은\곳\productshow</code></pre></div>
