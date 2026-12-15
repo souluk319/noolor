@@ -2,7 +2,7 @@
 // 사람이 쓰는 길과 똑같이 MCP 서버를 띄워 도구만 불러서 한다: init → explore → capture → theme → build → check → shots → editor → embed.
 // 실행: npm run selftest [-- --full]   (--full 이면 점검을 6가지 환경 전부에서 한다)
 // 결과물은 지우지 않는다: examples/sample-showcase/, examples/sample-site/
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -173,6 +173,23 @@ try {
     ok('에디터 페이지가 열린다', page.includes('쇼케이스 다듬기'));
     ok('showcase.json·계정 파일은 내보내지 않는다', (await fetch(`${url}/showcase.json`)).status !== 200 && (await fetch(`${url}/.env`)).status !== 200);
     await tool('editor', { dir, action: 'stop' });
+  }
+
+  // 핀 고치기: 견본 사본에서 핀 둘을 글자 한가운데에 두고, 하나에는 사람이 pin 을 적는다. --fix 는 앞의 둘만 빈자리로 옮긴다
+  {
+    const tmp = mkdtempSync(join(tmpdir(), 'ps-pinfix-'));
+    cpSync(dir, tmp, { recursive: true, filter: (f) => !/[\\/]\.env$/.test(f) });
+    const tc = JSON.parse(readFileSync(join(tmp, 'showcase.json'), 'utf8')), st = tc.flows[0].chapters[0].steps;
+    const i = (shot, k = 0) => st.findIndex((x) => x.shot === shot && !x.press && (k-- === 0));
+    const a = i('02-late'), b2 = i('05-found'), h = i('03-order', 1);
+    st[a].at = ['rowReason~']; st[b2].at = ['state']; st[h].at = ['reason']; st[h].pin = [0.2, 0.224];
+    writeFileSync(join(tmp, 'showcase.json'), JSON.stringify(tc, null, 2));
+    spawnSync(process.execPath, [join(ROOT, 'engine', 'build.mjs'), tmp]);
+    const r = spawnSync(process.execPath, [join(ROOT, 'engine', 'pinscan.mjs'), tmp, '--fix'], { encoding: 'utf8' });
+    const after = JSON.parse(readFileSync(join(tmp, 'showcase.json'), 'utf8')).flows[0].chapters[0].steps;
+    ok('핀 고치기: 글자 위의 핀을 요소 바깥 빈자리로 옮긴다', after[a].at.length === 4 && after[b2].at.length === 4 && /옮긴 핀 2개/.test(r.stdout), (r.stdout.match(/고치기:.*/) || [r.stderr.slice(0, 120)])[0]);
+    ok('핀 고치기: 사람이 적은 pin 은 건드리지 않는다', JSON.stringify(after[h].pin) === '[0.2,0.224]' && after[h].at.length === 1);
+    rmSync(tmp, { recursive: true, force: true });
   }
 
   const em = await tool('embed', { dir, site, page: 'index.html', marker: '<!-- productshow -->' });
