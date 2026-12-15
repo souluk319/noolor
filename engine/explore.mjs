@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findSensitive, forbidRe, loadShowcase, login, makeReady, openBrowser, say } from './lib.mjs';
+import { collectSelectors } from './selectors.mjs';
 
 const args = process.argv.slice(2);
 const sc = loadShowcase(args.find((a) => !a.startsWith('--')));
@@ -15,6 +16,9 @@ const s = await openBrowser(sc, { dpr: 1 });
 const { page } = s; const ready = makeReady(page, sc.cfg);
 const FORBID = forbidRe(sc.cfg);
 const pages = [];
+const selectorsOf = () => collectSelectors(page, sc.cfg).catch(() => ({
+  selectors: [], selectorNotes: ['화면에서 촬영용 선택자를 확인하지 못했다.'],
+}));
 try {
   await login(sc, s);
   await ready(20000);
@@ -63,7 +67,7 @@ try {
     await page.screenshot({ path: join(out, '00-landing.jpg'), type: 'jpeg', quality: 72 });
     say(`  메뉴를 찾지 못했다. 떠 있는 화면: "${seen.title}" · ${seen.text || '(글자 없음)'}`);
     say('  접속을 막는 화면이나 사람 확인 화면이면 이 도구로는 진행하지 않는다(우회하지 않는다). 메뉴가 nav 밖에 있는 제품이면 --paths 로 주소를 직접 준다');
-    pages.push({ path: '/', name: '(첫 화면)', group: '', title: seen.title, text: seen.text, shot: '00-landing.jpg', noMenu: true });
+    pages.push({ path: '/', name: '(첫 화면)', group: '', title: seen.title, text: seen.text, shot: '00-landing.jpg', noMenu: true, ...await selectorsOf() });
   }
   let i = 0;
   for (const m of menu.slice(0, max)) {
@@ -100,6 +104,7 @@ try {
       rec.shot = `${String(i).padStart(2, '0')}-${(m.button ? m.name : m.path).replace(/[^\w가-힣]+/g, '-').replace(/^-|-$/g, '') || 'home'}.jpg`;
       await page.mouse.move(1, 1);
       await page.screenshot({ path: join(out, rec.shot), type: 'jpeg', quality: 72 });
+      Object.assign(rec, await selectorsOf());
     } catch (e) { rec.error = e.message.split('\n')[0]; }
     pages.push(rec);
     say(`  ${i}. ${m.group ? m.group + ' / ' : ''}${m.name}  ${rec.error ? '실패: ' + rec.error : (rec.empty ? '(비어 있음) ' : '') + (rec.headings?.[0] || '')}`);
@@ -115,9 +120,13 @@ const md = [`# 둘러보기: ${sc.cfg.product.name || sc.base}`, '', `${new Date
     p.tabs?.length ? `- 탭: ${p.tabs.join(', ')}` : '', p.tables?.length ? `- 표: ${p.tables.map((t) => `${t.columns.join(', ')} (${t.rows}줄)`).join(' // ')}` : '',
     p.buttons?.length ? `- 버튼: ${p.buttons.slice(0, 20).join(', ')}` : '', p.inputs?.filter(Boolean).length ? `- 입력 칸: ${p.inputs.filter(Boolean).join(', ')}` : '',
     p.sensitive?.length ? `- **민감 정보처럼 보이는 것**: ${p.sensitive.map((h) => `${h.kind} "${h.v}"`).join(', ')}` : '',
+    p.selectors?.length ? `- 촬영용 선택자 ${p.selectors.length}개 (전체는 pages.json의 selectors, at을 그대로 사용)` : '',
+    ...(p.selectors || []).slice(0, 12).map((s) => `  - ${s.section ? s.section + ' / ' : ''}${s.name || s.role} (${s.box.x}, ${s.box.y}) → \`${JSON.stringify(s.at)}\``),
+    ...(p.selectorNotes || []).map((note) => '- ' + note),
     '- 무엇을 막거나 해결하는 기능인가: (채울 것)', '- 여기서 무엇을 판단하는가: (채울 것)', '- 판단 뒤에 무엇을 할 수 있는가: (채울 것)', '- 누르면 화면이 달라지는 순간: (채울 것)', '',
   ].filter((x) => x !== ''))].join('\n');
 writeFileSync(join(out, 'summary.md'), md);
 say(`기록: ${join(out, 'summary.md')} · ${join(out, 'pages.json')}`);
+say('촬영용 선택자', pages.reduce((n, p) => n + (p.selectors?.length || 0), 0) + '개 · pages.json → pages[].selectors[].at을 targets 또는 조작의 at에 넣는다');
 const sens = pages.filter((p) => p.sensitive?.length);
 if (sens.length) say(`민감 정보처럼 보이는 것이 있는 화면 ${sens.length}개: ${sens.map((p) => p.name).join(', ')}`);
