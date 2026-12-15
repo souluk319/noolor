@@ -1,0 +1,84 @@
+// node engine/check-next.mjs <쇼케이스 폴더>
+// 각 단계로 바로 간 뒤, 다음 버튼의 실제 중심을 눌러 첫 이동을 확인한다.
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, devices, webkit } from 'playwright';
+import { startServer } from './serve.mjs';
+
+export async function checkNext(page) {
+  const bad = [];
+  let clicks = 0;
+  const players = page.locator('.ipd-player');
+  await page.waitForFunction(() => {
+    const roots = [...document.querySelectorAll('.ipd-player')];
+    return roots.length && roots.every(el => el.__ipd?.current);
+  });
+  // 화면 확대·말풍선 등장 중의 좌표는 쓰지 않는다. 진행 막대의 위치와 입력은 그대로 둔다.
+  const style = await page.addStyleTag({ content: '.ipd-hotspots{transition:none!important}.ipd-callout{animation:none!important}' });
+  try {
+    for (const root of await players.all()) {
+      const data = await root.evaluate(el => {
+        const p = el.__ipd;
+        const shell = el.closest('.ipd-shell');
+        if (shell) {
+          const i = [...shell.querySelectorAll('.ipd-panel')].indexOf(el.closest('.ipd-panel'));
+          shell.querySelectorAll('.ipd-tab')[i]?.click();
+        }
+        return {
+          flow: p.flow.id,
+          steps: [...p.steps.values()].filter(s => s.type === 'image')
+            .map(s => ({ id: s.id, next: s.hotspots?.[0]?.target || s.next || p.nextId(s) })),
+        };
+      });
+      await root.scrollIntoViewIfNeeded();
+      for (const { id, next } of data.steps) {
+        const label = data.flow + '/' + id;
+        await root.evaluate((el, id) => el.__ipd.go(id, false), id);
+        const button = root.locator('.ipd-callout-next').first();
+        if (!(await button.isVisible())) { bad.push(label + ' 다음 버튼 없음'); continue; }
+        const box = await button.boundingBox();
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        const hit = await button.evaluate((b, { x, y }) => {
+          const top = document.elementFromPoint(x, y);
+          if (b.contains(top)) return '';
+          return top?.closest('.ipd-timeline') ? '진행 막대' : '다른 요소 또는 화면 밖';
+        }, { x, y });
+        // 가려진 버튼을 강제로 누르지 않는다. 영상이 바로 끝나도 첫 목적지로 비교한다.
+        if (hit) { bad.push(label + ' 다음 버튼 가림 · ' + hit); continue; }
+        await root.evaluate(el => {
+          el.dataset.nextStep = '';
+          el.addEventListener('ipd:step', e => { el.dataset.nextStep = e.detail.id; }, { once: true });
+        });
+        if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.touchscreen.tap(x, y);
+        else await page.mouse.click(x, y);
+        clicks++;
+        const got = await root.evaluate(async el => {
+          for (let i = 0; !el.dataset.nextStep && i < 30; i++) await new Promise(resolve => setTimeout(resolve, 20));
+          const id = el.dataset.nextStep;
+          delete el.dataset.nextStep;
+          return id;
+        });
+        if (got !== next) bad.push(label + ' 다음 → ' + (got || '이동 없음') + ' (기대 ' + next + ')');
+      }
+    }
+  } finally { await style.evaluate(el => el.remove()); }
+  return { clicks, bad };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (!process.argv[2]) throw new Error('쇼케이스 폴더를 지정하세요');
+  const { server, url } = await startServer(process.argv[2]);
+  try {
+    for (const [type, device] of [[chromium, 'Pixel 7'], [webkit, 'iPhone 14']]) {
+      const browser = await type.launch();
+      try {
+        const page = await browser.newPage(devices[device]);
+        await page.goto(url, { waitUntil: 'networkidle' });
+        const { clicks, bad } = await checkNext(page);
+        console.log(device, '다음 버튼', clicks, '회 · 문제', bad.length, '건');
+        for (const message of bad) console.log(message);
+        if (bad.length) process.exitCode = 1;
+      } finally { await browser.close(); }
+    }
+  } finally { server.close(); }
+}

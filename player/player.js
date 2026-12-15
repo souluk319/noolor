@@ -171,7 +171,10 @@
       // 색: 플로우의 theme → 태그의 data-accent / data-surface 순으로 덮어쓴다
       this.setTheme(Object.assign({}, this.flow.theme, r.dataset.accent && { accent: r.dataset.accent }, r.dataset.surface && { surface: r.dataset.surface }));
 
-      const fit = () => { r.style.fontSize = clamp(r.clientWidth / 82, 7, 22) + 'px'; };
+      const fit = () => {
+        r.style.fontSize = clamp(r.clientWidth / 82, 7, 22) + 'px';
+        this.placeCallouts();
+      };
       new ResizeObserver(fit).observe(r);
       fit();
     }
@@ -242,6 +245,7 @@
       this.root.classList.toggle('is-film', !!pl);
       this.root.classList.toggle('is-auto', !!pl && this.auto);
       this.menu.classList.remove('is-on');
+      this.renderTimeline(step, wasVideo);
       if (step.type === 'chapter') this.showChapter(step);
       else if (step.type === 'video') this.showVideo(step);
       else if (flows) this.showFilm(step, pl);
@@ -253,7 +257,6 @@
       const pos = this.pos.get(step.id);
       this.count.textContent = pos ? `${pos.n} / ${pos.total}` : '';
       this.count.hidden = !pos;
-      this.renderTimeline(step, wasVideo);
       this.preload(step);
       this.root.dispatchEvent(new CustomEvent('ipd:step', { detail: { id: step.id } }));
     }
@@ -737,25 +740,34 @@
         call.append(foot);
         wrap.append(dot, call);
         this.hotspots.append(wrap);
-        this.keepInside(h, call);
+      });
+      this.placeCallouts();
+    }
+
+    // 첫 단계에서는 진행 막대가 방금 나타났을 수 있다. 크기와 위치를 그린 다음 재고,
+    // 숨김 애니메이션 중에도 마우스를 옮기면 나타날 높이는 남겨 둔다.
+    placeCallouts() {
+      const bottom = this.timeline.offsetHeight ? this.timeline.offsetTop : this.stage.clientHeight;
+      this.hotspots.querySelectorAll('.ipd-callout').forEach((call, i) => {
+        this.keepInside(this.current.hotspots[i], call, bottom);
       });
     }
 
     // 말풍선이 플레이어 밖으로 나가면 안쪽으로 밀어 넣는다(작은 화면 대비).
     // 확대 이동이 끝난 뒤의 위치를 계산으로 구한다: 화면상 위치 = 플레이어 크기 × (이동% + 좌표 × 배율)
-    keepInside(h, call) {
+    keepInside(h, call, bottom) {
       const { tx, ty, L } = this.view || { tx: 0, ty: 0, L: 1 };
       const W = this.stage.clientWidth, H = this.stage.clientHeight;
       if (!W || !H) return;
       const left = W * (tx / 100 + h.x * L) + call.offsetLeft;
       const top = H * (ty / 100 + h.y * L) + call.offsetTop;
       const m = 6;
-      let dx = 0, dy = 0;
+      let dx = 0;
       if (left < m) dx = m - left;
       else if (left + call.offsetWidth > W - m) dx = W - m - left - call.offsetWidth;
-      if (top < m) dy = m - top;
-      else if (top + call.offsetHeight > H - m) dy = H - m - top - call.offsetHeight;
-      if (dx || dy) { call.style.translate = `${dx}px ${dy}px`; call.dataset.shifted = '1'; }
+      const dy = clamp(top, m, Math.max(m, bottom - m - call.offsetHeight)) - top;
+      call.style.translate = dx || dy ? `${dx}px ${dy}px` : '';
+      call.toggleAttribute('data-shifted', !!(dx || dy));
     }
 
     showChapter(step) {
