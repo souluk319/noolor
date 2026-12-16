@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/readme/productshow.svg" alt="ProductShow" width="1000">
   <h3>방문자가 직접 눌러 보는 제품 데모</h3>
-  <p><strong>Claude Code 플러그인 · Codex 스킬 · MCP 서버</strong></p>
+  <p><strong>Claude Code · Codex용 MCP 플러그인</strong></p>
   <p>제품 주소와 시연할 기능을 알려 주세요.<br>ProductShow가 실제 화면을 촬영해 웹사이트에 넣을 데모를 만듭니다.</p>
   <p><a href="#설치"><strong>설치</strong></a> · <a href="#예제-실행">예제 실행</a> · <a href="#내-제품으로-만들기">첫 데모</a> · <a href="#에디터">에디터</a> · <a href="#사이트에-넣기">배포</a></p>
 </div>
@@ -22,7 +22,7 @@
 
 ## 설치
 
-[Claude Code](#claude-code)에서는 플러그인을 설치하면 스킬과 MCP 서버가 함께 등록됩니다. [Codex](#codex)에서는 저장소에 포함된 설치 스크립트를 사용합니다.
+[Claude Code](#claude-code)와 [Codex](#codex) 중 사용하는 도구에 맞춰 플러그인을 설치하세요. ProductShow 스킬과 MCP 서버가 함께 등록됩니다.
 
 [Node.js](https://nodejs.org/) 20 이상과 npm, Git이 필요합니다. GitHub 계정에 비공개 저장소 `souluk319/productshow`의 읽기 권한이 있어야 합니다. 화면 전환을 영상으로 녹화하려면 [FFmpeg](https://ffmpeg.org/download.html)도 설치하세요.
 
@@ -44,32 +44,37 @@ Claude Code를 다시 열고 `/productshow`를 입력하세요. 명령 목록에
 ### Codex
 
 ```sh
+codex plugin marketplace add souluk319/productshow
+codex plugin add productshow@cywell-tools
+```
+
+Codex를 다시 열고 새 대화에서 `productshow_doctor`를 실행하세요. 처음 실행할 때 Playwright와 브라우저 세 종류를 내려받아 설치하므로 시간이 걸릴 수 있습니다.
+
+`$productshow`를 입력하면 스킬을 선택할 수 있습니다. 목록에 `productshow:productshow`로 표시되면 해당 항목을 선택하세요.
+
+<details>
+<summary>Codex에서 소스 코드를 직접 사용하거나 한 프로젝트에만 설치하기</summary>
+
+플러그인을 설치했다면 이 단계는 건너뜁니다. 직접 개발하거나 특정 프로젝트에서만 사용하려면 아래 명령을 실행하세요.
+
+```sh
 git clone https://github.com/souluk319/productshow.git
 cd productshow
 npm ci
 npx playwright install chromium firefox webkit
-node codex/install.mjs --user
-```
-
-Codex를 다시 열고 `$productshow`를 입력하면 어느 프로젝트에서든 스킬을 쓸 수 있습니다. MCP 서버는 설치할 때 등록한 경로에서 실행됩니다. 설치 후 `productshow` 디렉터리를 옮기면 서버 경로도 바꿔야 합니다.
-
-<details>
-<summary>Codex에서 특정 프로젝트에만 설치하기</summary>
-
-위 명령 중 마지막 줄을 다음 명령으로 바꿉니다. `../my-site`에는 데모를 넣을 프로젝트 경로를 지정하세요.
-
-```sh
 node codex/install.mjs --project="../my-site"
 ```
 
-설치 스크립트는 프로젝트의 `.agents/skills/productshow/`에 스킬을 복사하고 `.codex/config.toml`에 MCP 서버를 등록합니다. Codex에서 이 프로젝트를 신뢰해야 설정이 적용됩니다. `--user`로 설치하면 같은 두 경로가 사용자 홈 디렉터리에 생깁니다. [Codex 설정 안내](codex/README.md)
+`../my-site`를 실제 프로젝트 경로로 바꾸세요. 설치 스크립트가 해당 프로젝트의 `.agents/skills/productshow/`에 스킬을 복사하고 `.codex/config.toml`에 서버를 등록합니다. Codex에서 프로젝트를 신뢰해야 설정이 적용됩니다.
+
+모든 프로젝트에서 사용하려면 마지막 줄을 `node codex/install.mjs --user`로 바꾸세요. 이 방식은 저장소에서 서버를 실행하므로 저장소를 옮기면 설정의 서버 경로도 바꿔야 합니다. [기존 설치에서 전환하는 방법](codex/README.md)
 
 </details>
 
 <details>
 <summary>다른 MCP 클라이언트에 등록하기</summary>
 
-Codex 설치 명령 가운데 `npx playwright install chromium firefox webkit`까지만 실행합니다. 클라이언트 설정의 `mcpServers`에 아래 `productshow` 항목을 추가하세요. `args`에는 내려받은 `mcp/server.mjs`의 절대 경로를 입력합니다.
+위의 소스 코드 설치 절차에서 `npx playwright install chromium firefox webkit`까지만 실행합니다. 클라이언트 설정의 `mcpServers`에 아래 `productshow` 항목을 추가하세요. `args`에는 내려받은 `mcp/server.mjs`의 절대 경로를 입력합니다.
 
 ```json
 {
@@ -92,6 +97,7 @@ Codex 설치 명령 가운데 `npx playwright install chromium firefox webkit`�
 | --- | --- | --- |
 | Claude Code 플러그인 | `claude plugin list` | `productshow@cywell-tools` 옆에 `enabled` |
 | Claude Code MCP 서버 | `claude mcp list` | `plugin:productshow:productshow` 옆에 `Connected` |
+| Codex 플러그인 | `codex plugin list` | `productshow@cywell-tools` 옆에 `installed, enabled` |
 | Codex MCP 서버 | `codex mcp list` | `productshow` 옆에 `enabled` |
 
 등록을 확인한 뒤 새 대화에서 `productshow_doctor`를 실행합니다. Node.js, Playwright, 브라우저 세 종류와 FFmpeg의 설치 상태가 나옵니다. Chromium은 화면 촬영에 쓰고, Firefox와 WebKit으로는 같은 데모가 다른 브라우저에서도 제대로 보이는지 확인합니다.
@@ -103,9 +109,9 @@ Codex 설치 명령 가운데 `npx playwright install chromium firefox webkit`�
 배송 관리 서비스 **Parcel Desk**에서 배송이 지연된 주문을 찾고, 지연 사유를 설명하는 말풍선을 수정해 봅니다. 예제에는 촬영한 화면이 들어 있어 로그인할 필요가 없습니다.
 
 <details>
-<summary>Claude Code 플러그인만 설치했다면 예제 내려받기</summary>
+<summary>플러그인 사용자를 위한 실습 예제 내려받기</summary>
 
-예제를 직접 실행할 때만 아래 명령이 필요합니다. Codex 설치 과정에서 이미 저장소를 내려받았다면 이 단계는 건너뜁니다.
+아래 명령은 터미널에서 실습 예제를 실행할 때만 필요합니다. 이미 저장소를 내려받았다면 이 단계는 건너뜁니다.
 
 ```sh
 git clone https://github.com/souluk319/productshow.git
@@ -233,7 +239,7 @@ node engine/embed.mjs .work/lesson --site=../my-site/public --page=index.html --
 | 증상 | 해결 방법 |
 | --- | --- |
 | Claude Code에서 플러그인은 켜져 있는데 MCP 상태가 `Not checked`로 나옵니다. | 작업할 프로젝트에서 Claude Code를 열고 폴더 신뢰 설정을 확인한 뒤 `claude mcp list`를 다시 실행하세요. |
-| Codex에서 스킬은 보이는데 MCP 도구를 쓸 수 없습니다. | [Codex 설치](#codex) 명령으로 등록했는지 확인하고 새 대화를 여세요. 저장소를 옮겼다면 `config.toml`에서 서버 경로를 확인하세요. 설치 스크립트는 기존 서버 설정을 덮어쓰지 않습니다. |
+| Codex에서 스킬은 보이는데 MCP 도구를 쓸 수 없습니다. | `codex mcp list`에서 서버의 실행 경로를 확인하세요. 예전 저장소 경로가 남아 있다면 [기존 설치 설정](codex/README.md)을 확인한 뒤 Codex를 다시 여세요. |
 | 데모에 정지 화면만 나옵니다. | `productshow_doctor`로 FFmpeg 설치 여부를 확인하세요. FFmpeg를 설치한 뒤 화면 전환 구간을 다시 촬영합니다. |
 | 미리보기가 열리지 않습니다. | 기본 포트 `4310`이 사용 중이면 다른 포트가 배정됩니다. 터미널에 표시된 주소를 여세요. 실습이 끝나면 해당 터미널에서 `Ctrl+C`를 눌러 종료합니다. |
 
