@@ -51,6 +51,13 @@ const TOOLS = [
 ];
 
 const READ_ONLY = new Set(['productshow_playbook', 'productshow_reference', 'productshow_doctor']);
+const codexPlugin = process.argv[2] === '--codex-plugin';
+const browserTools = new Set(['productshow_doctor', 'productshow_explore', 'productshow_capture', 'productshow_theme',
+  'productshow_session', 'productshow_check', 'productshow_shots', 'productshow_embed']);
+if (codexPlugin) {
+  READ_ONLY.delete('productshow_doctor');
+  TOOLS.find((t) => t.name === 'productshow_doctor').description += ' 처음 실행할 때 Playwright와 브라우저를 설치한다.';
+}
 const runNode = (argv) => new Promise((done) => {
   const args = argv.filter(Boolean).map(String);
   const child = spawn(process.execPath, [join(ENGINE, args[0]), ...args.slice(1)], { cwd: ROOT, env: process.env, windowsHide: true });
@@ -98,7 +105,17 @@ const call = async (name, a = {}) => {
   if (name === 'productshow_playbook') r = { code: 0, out: doc('playbook.md', a.section) };
   else if (name === 'productshow_reference') r = { code: 0, out: doc('reference.md') };
   else if (name === 'productshow_editor') r = await editor(a);
-  else r = await runNode(tool.run(a));
+  else {
+    if (codexPlugin && browserTools.has(name) && !(name === 'productshow_check' && a.ocr)) {
+      try {
+        const { prepareRuntime } = await import('../codex/runtime.mjs');
+        await prepareRuntime();
+      } catch (err) {
+        return { isError: true, content: [{ type: 'text', text: err.message }] };
+      }
+    }
+    r = await runNode(tool.run(a));
+  }
   // 점검·찍기는 문제가 있으면 종료 코드 2 로 끝난다. 그것은 도구 고장이 아니라 "고칠 것이 있다"는 결과다
   const text = clip(r.out.trim() || '(출력 없음)') + (r.code === 2 ? '\n\n[고칠 것이 남아 있습니다]' : r.code ? `\n\n[실패: 종료 코드 ${r.code}]` : '');
   return { isError: r.code !== 0 && r.code !== 2, content: [{ type: 'text', text }] };
@@ -121,7 +138,16 @@ rl.on('line', async (line) => {
     }
     if (method === 'ping') return send({ jsonrpc: '2.0', id, result: {} });
     // 읽기만 하는 도구와 파일을 쓰는 도구를 구분해 알려 준다(에이전트 쪽에서 승인 여부를 정할 때 쓴다). 제품에는 어느 도구도 쓰지 않는다
-    if (method === 'tools/list') return send({ jsonrpc: '2.0', id, result: { tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema, annotations: { readOnlyHint: READ_ONLY.has(name), destructiveHint: false, openWorldHint: /explore|capture|theme/.test(name) } })) } });
+    if (method === 'tools/list') {
+      const tools = TOOLS.map(({ name, description, inputSchema }) => ({
+        name, description, inputSchema,
+        annotations: {
+          readOnlyHint: READ_ONLY.has(name), destructiveHint: false,
+          openWorldHint: /explore|capture|theme/.test(name) || (codexPlugin && browserTools.has(name)),
+        },
+      }));
+      return send({ jsonrpc: '2.0', id, result: { tools } });
+    }
     if (method === 'tools/call') { log('call', params?.name); return send({ jsonrpc: '2.0', id, result: await call(params?.name, params?.arguments) }); }
     if (method === 'resources/list') return send({ jsonrpc: '2.0', id, result: { resources: [] } });
     if (method === 'prompts/list') return send({ jsonrpc: '2.0', id, result: { prompts: [] } });
