@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "productshow": {
+      "command": "node",
+      "args": ["mcp/server.mjs", "--codex-plugin"],
+      "cwd": ".",
+      "env_vars": ["PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_DOWNLOAD_HOST", "PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT"],
+      "startup_timeout_sec": 20,
+      "tool_timeout_sec": 900
+    }
+  }
+}
