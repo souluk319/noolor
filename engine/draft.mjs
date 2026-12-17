@@ -36,10 +36,11 @@ export const wrap = (text, want = 16) => {
 };
 
 // 줄이 촘촘한 표에서는 위아래로 띄운 점이 옆줄에 올라가 다른 줄을 가리키는 것처럼 보인다
-const crowded = (box, dir, texts) => {
+// near: 글자 둘레의 여백. 알약 모양 칸처럼 글자보다 큰 것에 점이 걸치는 것까지 본다
+const crowded = (box, dir, texts, near = 0.014) => {
   if (dir !== 'top' && dir !== 'bottom') return false;
   const py = dir === 'top' ? box.y - 0.026 : box.y + box.h + 0.026;
-  return texts.some(([x, y, w, h]) => (y + h <= box.y + 0.004 || y >= box.y + box.h - 0.004) && py >= y - 0.004 && py <= y + h + 0.004 && x < box.x + box.w && x + w > box.x);
+  return texts.some(([x, y, w, h]) => (y + h <= box.y + 0.004 || y >= box.y + box.h - 0.004) && py >= y - near && py <= y + h + near && x < box.x + box.w && x + w > box.x);
 };
 // 말풍선이 붙을 쪽: 화면 안에 들어가고, 짚는 글자와 같이 짚을 다른 자리를 덜 덮는 쪽
 export const sideOf = (box, others = [], texts = []) => {
@@ -58,8 +59,8 @@ export const sideOf = (box, others = [], texts = []) => {
 const ANCHOR = { right: ['r', 0.014, 0], left: ['l', -0.014, 0], bottom: ['b', 0, 0.026], top: ['t', 0, -0.026] };
 export const pointAt = (key, box, dir, texts = []) => {
   let [edge, dx, dy] = ANCHOR[dir];
-  // 옆에 붙일 수 없어 위아래로 온 경우: 띄우지 않고 그 줄의 가장자리에 붙인다
-  if (dy && crowded(box, dir, texts)) dy = dy > 0 ? -0.004 : 0.004;
+  // 옆에 붙일 수 없어 위아래로 온 경우: 옆줄과 틈이 있으면 그 틈에, 없으면 그 줄의 가장자리에 붙인다
+  if (dy && crowded(box, dir, texts)) dy = Math.sign(dy) * (crowded(box, dir, texts, 0.004) ? -0.004 : 0.01);
   // 화면 끝에 닿으면 안쪽으로 들인다
   const x = (edge === 'r' ? box.x + box.w : edge === 'l' ? box.x : box.x + box.w / 2) + dx, y = (edge === 't' ? box.y : edge === 'b' ? box.y + box.h : box.y + box.h / 2) + dy;
   const inX = Math.min(0.98, Math.max(0.02, x)) - x, inY = Math.min(0.95, Math.max(0.05, y)) - y;

@@ -130,3 +130,8 @@ test('몇 분 뒤에도 그대로 있을 장면만 남긴다', () => {
   assert.deepEqual(r.scenes, [b, c]); assert.deepEqual(r.stories, [{ moves: [c] }]);
   assert.equal(steadyOnly([a], [{ moves: [a] }], new Set([a]), new Set()).scenes.length, 1);   // 하나도 안 남으면 그대로 둔다
 });
+
+test('윗줄과 틈이 좁으면 점을 그 틈에 둔다', () => {
+  const box = { x: 0.74, y: 0.274, w: 0.11, h: 0.051 };
+  assert.equal(pointAt('p', box, 'top', [[0.74, 0.222, 0.1, 0.02]])[3], -0.01); assert.equal(pointAt('p', box, 'top', [[0.74, 0.1, 0.1, 0.02]])[3], -0.026);
+});
