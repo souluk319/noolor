@@ -1,6 +1,6 @@
 // 에디터가 부르는 저장 기능. 고친 것은 showcase.json 한 곳에 들어가고 바로 다시 엮인다.
 // 그래서 나중에 다시 찍거나 에이전트가 다시 엮어도 사람이 고친 문구·핀 위치·색이 남는다.
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from './build.mjs';
 import { loadShowcase, readRaw, saveShowcase } from './lib.mjs';
@@ -8,14 +8,42 @@ import { loadShowcase, readRaw, saveShowcase } from './lib.mjs';
 export const editorApi = (dirArg) => {
   let backedUp = false;
   const open = () => { const sc = loadShowcase(dirArg); return { sc, raw: readRaw(sc) }; };
-  const commit = (sc, raw) => {
+  // 되돌리기 기록: 고치기 전·후의 파일 내용과 그때 보던 단계. 단계 id 가 순서 번호라 반대 동작을 만들지 않고 파일째 바꾼다.
+  // 에디터가 켜져 있는 동안만 갖는다
+  let past = [], future = [], last = null, typing = null;
+  const count = () => ({ undo: past.length, redo: future.length });
+  const rebuild = () => { try { const o = build(dirArg); return { ok: true, warn: o.warn, history: count() }; } catch (e) { return { ok: false, error: e.message, history: count() }; } };
+  // at: 고친 단계, to: 고친 뒤 볼 단계, text: 문구만 고친 것인가
+  const commit = (sc, raw, { flow = null, at = null, to = at, text = false } = {}) => {
+    const before = readFileSync(sc.file, 'utf8');
+    if (JSON.stringify(JSON.parse(before)) === JSON.stringify(raw)) return rebuild();   // 달라진 것이 없으면 기록하지 않는다
     if (!backedUp) {   // 이번에 처음 고칠 때 원래 파일을 한 번 남겨 둔다
       const dir = join(sc.work, 'backup'); mkdirSync(dir, { recursive: true });
       copyFileSync(sc.file, join(dir, `showcase-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`));
       backedUp = true;
     }
+    if (last !== null && before !== last) { past = []; typing = null; }   // 밖에서 고친 내용보다 앞으로는 되돌리지 않는다
     saveShowcase(sc, raw);
-    try { const o = build(dirArg); return { ok: true, warn: o.warn }; } catch (e) { return { ok: false, error: e.message }; }
+    last = readFileSync(sc.file, 'utf8');
+    future = [];
+    // 같은 단계의 문구를 이어서 치면 저장이 여러 번 나뉘어 와도 한 번으로 묶는다
+    const key = text ? `${flow}/${at}` : null, now = Date.now();
+    if (key && typing?.key === key && now - typing.time < 3000) past.at(-1).after = last;
+    else { past.push({ before, after: last, flow, at, to }); if (past.length > 100) past.shift(); }
+    typing = key && { key, time: now };
+    return rebuild();
+  };
+  const travel = (from, into, side) => {
+    const sc = loadShowcase(dirArg), e = from().at(-1);
+    if (!e) return { ok: true, none: true, history: count() };
+    if (readFileSync(sc.file, 'utf8') !== last) {
+      past = []; future = []; typing = null; last = null;
+      return { ok: false, error: '에디터 밖에서 내용이 바뀌어 되돌리지 않았습니다. 바뀐 내용을 불러왔습니다', history: count() };
+    }
+    writeFileSync(sc.file, e[side]);
+    last = e[side]; typing = null;
+    into().push(from().pop());
+    return { ...rebuild(), flow: e.flow, id: side === 'before' ? e.at : e.to };
   };
   const find = (raw, flow, id) => {
     const f = raw.flows.find((x) => x.id === flow); if (!f) throw new Error('없는 주제: ' + flow);
@@ -36,7 +64,7 @@ export const editorApi = (dirArg) => {
       let warn = [];
       try { warn = build(dirArg).warn; } catch (e) { warn = ['엮기 실패: ' + e.message]; }
       return {
-        product: raw.product, theme: { ...sc.cfg.theme }, viewport: sc.cfg.browser.viewport, warn,
+        history: count(), product: raw.product, theme: { ...sc.cfg.theme }, viewport: sc.cfg.browser.viewport, warn,
         colors: existsSync(themeFile) ? JSON.parse(readFileSync(themeFile, 'utf8')) : null,
         flows: raw.flows.map((f) => ({
           id: f.id, title: f.title, subtitle: f.subtitle,
@@ -60,7 +88,7 @@ export const editorApi = (dirArg) => {
         if (!targetsOf(sc, st.set || ch.set, st.shot).some((t) => t.key === b.target)) throw new Error('그 화면에서 위치를 읽어 둔 요소가 아닙니다: ' + b.target);
         st.at = st.press ? b.target : [b.target + '~', 'r', 0.012]; delete st.pin;
       }
-      return commit(sc, raw);
+      return commit(sc, raw, { flow: b.flow, at: b.id, text: Object.keys(b).every((k) => ['flow', 'id', 'say'].includes(k)) });
     },
     // 같은 화면을 설명하는 단계를 하나 더 넣는다(지금 단계 바로 뒤). 화면이 넘어가는 순서는 그대로다
     'POST /__api/add': (u, b) => {
@@ -71,14 +99,15 @@ export const editorApi = (dirArg) => {
       // 누를 곳 단계 뒤에는 영상이 오므로, 그때는 앞에 넣는다
       const j = st.press ? k : k + 1;
       ch.steps.splice(j, 0, fresh);
-      return { ...commit(sc, raw), id: `${b.id.split('-')[0]}-${j + 1}` };
+      const id = `${b.id.split('-')[0]}-${j + 1}`;
+      return { ...commit(sc, raw, { flow: b.flow, at: b.id, to: id }), id };
     },
     'POST /__api/chapter': (u, b) => {
       const { sc, raw } = open();
       const c = raw.flows.find((x) => x.id === b.flow)?.chapters[b.index]; if (!c) throw new Error('없는 챕터');
       if (typeof b.why === 'string') c.why = b.why.trim();
       if (typeof b.closing === 'string') c.closing = b.closing.trim();
-      return commit(sc, raw);
+      return commit(sc, raw, { flow: b.flow, at: b.id });
     },
     // 같은 화면을 설명하는 이웃 단계끼리만 순서를 바꾼다(화면이 다른 단계는 영상과 엮여 있어 순서를 바꾸면 흐름이 깨진다)
     'POST /__api/move': (u, b) => {
@@ -87,14 +116,15 @@ export const editorApi = (dirArg) => {
       const j = k + (b.by < 0 ? -1 : 1), other = ch.steps[j];
       if (!other || other.clip || other.shot !== st.shot || other.press || st.press) throw new Error('같은 화면을 설명하는 이웃 단계끼리만 순서를 바꿀 수 있습니다');
       [ch.steps[k], ch.steps[j]] = [other, st];
-      return { ...commit(sc, raw), id: `${b.id.split('-')[0]}-${j + 1}` };
+      const id = `${b.id.split('-')[0]}-${j + 1}`;
+      return { ...commit(sc, raw, { flow: b.flow, at: b.id, to: id }), id };
     },
     'POST /__api/remove': (u, b) => {
       const { sc, raw } = open();
       const { ch, k, st } = find(raw, b.flow, b.id);
       if (st.press) throw new Error('누를 곳 단계는 지울 수 없습니다(다음 화면으로 넘어가는 단계입니다)');
       ch.steps.splice(k, 1);
-      return commit(sc, raw);
+      return commit(sc, raw, { flow: b.flow, at: b.id });
     },
     'POST /__api/theme': (u, b) => {
       const { sc, raw } = open();
@@ -104,5 +134,7 @@ export const editorApi = (dirArg) => {
       if (hex(b.surface)) raw.theme.surface = hex(b.surface);
       return commit(sc, raw);
     },
+    'POST /__api/undo': () => travel(() => past, () => future, 'before'),
+    'POST /__api/redo': () => travel(() => future, () => past, 'after'),
   };
 };

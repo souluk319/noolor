@@ -14,6 +14,10 @@
   header strong { font-size: 15px; }
   header select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   header .sp { flex: 1; }
+  header .hist { display: flex; gap: 2px; }
+  header .hist button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+  header .hist button:hover:enabled { background: #f1f2f4; }
+  header .hist button:disabled { opacity: .3; cursor: default; }
   header a { color: var(--mute); text-decoration: none; font-size: 13px; }
   #status { font-size: 13px; color: var(--mute); }
   #status.err { color: #c62828; }
@@ -60,6 +64,10 @@
 <header>
   <strong id="pname">쇼케이스 다듬기</strong>
   <select id="flowSel" aria-label="주제"></select>
+  <div class="hist">
+    <button id="undo" aria-label="되돌리기" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button id="redo" aria-label="다시 실행" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  </div>
   <span id="status">불러오는 중</span>
   <span class="sp"></span>
   <a href="/" target="_blank" rel="noopener">미리보기 새 창으로 ↗</a>
@@ -111,14 +119,16 @@
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const S = { state: null, flow: null, step: null, player: null, placing: false };
+  const S = { state: null, flow: null, step: null, player: null, placing: false, history: { undo: 0, redo: 0 } };
   const status = (t, err) => { $('status').textContent = t; $('status').className = err ? 'err' : ''; };
   const api = async (path, body) => {
     const r = await fetch('/__api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
     const j = await r.json();
+    if (j.history) { S.history = j.history; renderHistory(); }
     if (!r.ok || j.error || j.ok === false) throw new Error(j.error || '저장하지 못했습니다');
     return j;
   };
+  const renderHistory = () => { $('undo').disabled = !S.history.undo && !drafts.size; $('redo').disabled = !S.history.redo || !!drafts.size; };
   const flowOf = () => S.state.flows.find((f) => f.id === S.flow);
   const stepOf = () => { for (const c of flowOf().chapters) for (const s of c.steps) if (s.id === S.step && !s.clip) return { c, s }; return {}; };
 
@@ -237,6 +247,7 @@
     p.current.hotspots[0].label = s.say;
     p.renderHotspots(p.current, p.view?.L || 1);
     status('저장 대기 중');
+    renderHistory();
     clearTimeout(timer);
     timer = setTimeout(flushText, 700);
   });
@@ -244,19 +255,51 @@
     if (drafts.size) { e.preventDefault(); e.returnValue = true; }
   });
 
-  // 주제 전환과 순서 변경 전에 이전 단계 번호로 보낼 문구를 모두 저장한다.
-  const change = async fn => {
-    document.body.inert = true;
+  // 주제 전환과 순서 변경 전에 이전 단계 번호로 보낼 문구를 모두 저장한다. 여럿이 겹치면(단축키를 빠르게 누를 때) 차례로 한다.
+  let queue = Promise.resolve(), waiting = 0;
+  const change = fn => { document.body.inert = true; waiting++; return queue = queue.then(() => run(fn)); };
+  const run = async fn => {
     try {
       if (await flushText()) await fn();
     } catch (e) { status(e.message, true); }
-    finally { $('flowSel').value = S.flow; document.body.inert = false; }
+    finally { $('flowSel').value = S.flow; if (!--waiting) document.body.inert = false; }
   };
   const save = (path, body) => change(async () => {
     status('저장하는 중');
     const r = await api(path, body);
     await reload(r.id || S.step);
     status('저장했습니다');
+  });
+  // 되돌리기·다시 실행: 기록은 서버가 갖는다. 저장 대기 중인 문구는 change 가 먼저 저장한다
+  const travel = async (way) => {
+    const back = document.activeElement;
+    await change(async () => {
+      if (!S.history[way]) return;
+      placing(false);
+      try {
+        const r = await api(way, {});
+        if (r.none) return;
+        if (r.flow && r.flow !== S.flow) { S.flow = r.flow; S.step = null; }
+        await reload(r.id);
+        status(way === 'undo' ? '되돌렸습니다' : '다시 실행했습니다');
+      } catch (e) { await reload(); throw e; }
+    });
+    if (back === $('undo') || back === $('redo')) back.focus();
+  };
+  $('undo').onclick = () => travel('undo');
+  $('redo').onclick = () => travel('redo');
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  $('undo').title = `되돌리기 (${mac ? '⌘Z' : 'Ctrl+Z'})`; $('redo').title = `다시 실행 (${mac ? '⇧⌘Z' : 'Ctrl+Shift+Z'})`;
+  addEventListener('keydown', (e) => {
+    if (!(mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) || e.altKey) return;
+    // 글을 쓰는 칸에서는 브라우저의 글자 되돌리기를 그대로 쓴다
+    if (e.target.matches?.('textarea, input[type="text"]')) return;
+    // 한글 입력 상태에서는 key 가 'ㅋ' 로 오므로 그때는 자판 자리(code)를 본다
+    const k = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : { KeyZ: 'z', KeyY: 'y' }[e.code];
+    const way = k === 'z' ? (e.shiftKey ? 'redo' : 'undo') : k === 'y' && !mac && !e.shiftKey ? 'redo' : null;
+    if (!way) return;
+    e.preventDefault();
+    travel(way);
   });
   const saveStep = (patch) => save('step', { flow: S.flow, id: S.step, ...patch });
   const saveTheme = (t) => save('theme', t);
@@ -268,7 +311,7 @@
   $('up').onclick = () => save('move', { flow: S.flow, id: S.step, by: -1 });
   $('down').onclick = () => save('move', { flow: S.flow, id: S.step, by: 1 });
   $('del').onclick = () => { if ($('del').dataset.sure !== S.step) { $('del').dataset.sure = S.step; $('del').textContent = '한 번 더 누르면 지웁니다'; return; } $('del').textContent = '이 단계 지우기'; delete $('del').dataset.sure; save('remove', { flow: S.flow, id: S.step }, null); };
-  $('saveCh').onclick = () => save('chapter', { flow: S.flow, index: stepOf().c.index, why: $('why').value, closing: $('closing').value });
+  $('saveCh').onclick = () => save('chapter', { flow: S.flow, id: S.step, index: stepOf().c.index, why: $('why').value, closing: $('closing').value });
   $('accent').addEventListener('change', () => saveTheme({ accent: $('accent').value }));
   $('surface').addEventListener('change', () => saveTheme({ surface: $('surface').value }));
   $('flowSel').addEventListener('change', () => change(async () => {

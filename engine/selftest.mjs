@@ -173,6 +173,8 @@ try {
     ok('에디터: 없는 요소는 받지 않는다', (await post('step', { flow: 'delay', id: 'c0-2', target: 'nope' })).error != null);
     await post('remove', { flow: 'delay', id: 'c0-2' });
     ok('에디터: 넣은 단계를 지우면 원래대로다', (await (await fetch(`${url}/__api/state`)).json()).flows[0].chapters[0].steps.filter((x) => !x.clip).length === 9);
+    const file = () => readFileSync(join(dir, 'showcase.json'), 'utf8'), gone = file(), back = await post('undo', {}), steps = JSON.parse(file()).flows[0].chapters[0].steps;
+    ok('에디터: 되돌리면 지운 단계가 살아나고, 다시 실행하면 다시 지워진다', back.id === 'c0-2' && steps[1].say === '시험으로 넣은 단계' && (await post('redo', {})).ok && file() === gone);
     const page = await (await fetch(`${url}/__editor`)).text();
     ok('에디터 페이지가 열린다', page.includes('쇼케이스 다듬기'));
     ok('showcase.json·계정 파일은 내보내지 않는다', (await fetch(`${url}/showcase.json`)).status !== 200 && (await fetch(`${url}/.env`)).status !== 200);
