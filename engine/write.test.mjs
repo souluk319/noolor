@@ -108,3 +108,11 @@ test('한 번에: 끝내 안 되는 챕터는 빼고 나머지로 완성한다',
   assert.ok(r.ok && calls.at(-1) === 'check' && r.history.some((x) => /뺐다: 둘째/.test(x)));
   assert.deepEqual(json(dir, 'plan.json').flows[0].chapters.map((c) => c.name), ['첫째']);
 });
+test('한 번에: 두 번 고쳐도 안 된 챕터도 빼고 다시 찍는다', async () => {
+  const stop = { todo: ['비었다'], chapters: [{ flow: 'main', index: 0, set: 'main-1', name: '첫째', stop: true }] };
+  const { r, calls, dir } = await play([stop], undefined, { plan: { flows: [{ id: 'main', chapters: [{ name: '첫째' }, { name: '둘째' }] }] } });
+  assert.ok(r.ok && calls.filter((c) => c === 'capture').length === 2);
+  assert.deepEqual(json(dir, 'plan.json').flows[0].chapters.map((c) => c.name), ['둘째']);
+  // 하나뿐인 챕터는 빼지 않고 알린다
+  assert.ok(!(await play([stop], undefined, { plan: { flows: [{ id: 'main', chapters: [{ name: '첫째' }] }] } })).r.ok);
+});
