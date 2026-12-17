@@ -6,7 +6,7 @@
 //   --look   다 만든 단계 사진을 방문자 눈으로 보고 어색한 문구만 고친다
 // AI 를 부르는 곳은 ask 하나다. 여기서는 이 컴퓨터의 claude 명령을 쓰고, 다른 곳에서는 같은 꼴의 함수를 넣는다
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv, loadShowcase, say } from './lib.mjs';
@@ -145,7 +145,7 @@ export const pickFocus = async (dir, ask = askClaude) => {
 };
 
 const open = (dir) => { const sc = loadShowcase(dir), cwd = join(sc.work, 'scenes'); if (!existsSync(join(cwd, 'scenes.json'))) throw new Error('장면 찾기 결과가 없습니다. scenes 를 먼저 돌리세요'); return { sc, cwd, scenes: read(join(cwd, 'scenes.json')), file: join(sc.dir, 'plan.json') }; };
-const save = (sc, file, plan) => { if (existsSync(file)) { mkdirSync(sc.work, { recursive: true }); cpSync(file, join(sc.work, `plan-${stamp()}.json`)); } writeFileSync(file, JSON.stringify(plan, null, 2) + '\n'); };
+const save = (sc, file, plan) => { if (existsSync(file)) { mkdirSync(sc.work, { recursive: true }); copyFileSync(file, join(sc.work, `plan-${stamp()}.json`)); } writeFileSync(file, JSON.stringify(plan, null, 2) + '\n'); };
 
 const perPage = (list, n) => list.filter((m, i) => list.slice(0, i).filter((x) => x.page === m.page).length < n);
 
@@ -223,7 +223,7 @@ ${pool.length ? `- 시험하다 남긴 이름은 names 로 바꾼다. 아래 후
   const id = sc.cfg.login?.userEnv && (process.env[sc.cfg.login.userEnv] || loadEnv(sc.dir)[sc.cfg.login.userEnv]);
   if (id && id.length > 2 && !id.includes('@') && !ROLE.test(id) && has(all, id) && !names.some((v) => v.from === id)) { if (used.includes(shape(id))) r.cannot.push('로그인 계정 아이디가 보이는데 누를 곳에 쓰여 바꾸지 못했다'); else names.push({ from: id, to: 'demo-user' }); }
   if (names.length) {
-    const raw = read(sc.file); cpSync(sc.file, join(sc.work, `showcase-${stamp()}.json`));
+    const raw = read(sc.file); copyFileSync(sc.file, join(sc.work, `showcase-${stamp()}.json`));
     raw.mask = [...(raw.mask || []), ...names.map((v) => nameRule(v.from, v.to))]; writeFileSync(sc.file, JSON.stringify(raw, null, 2) + '\n');
   }
   return { file, names, nameSets: sets.filter((_, i) => names.some((v) => texts[i].includes(v.from))), fixes: fixes.map((v) => ({ chapter: v.chapter, set: `${f.id}-${v.chapter + 1}`, problem: flat(v.problem) })), cannot: r.cannot.map(flat) };

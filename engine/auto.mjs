@@ -2,7 +2,7 @@
 // 실행: node engine/auto.mjs <쇼케이스 폴더> [--from=explore|scenes|write|capture] [--focus=화면,…] [--rounds=4]
 // 결과: 재생 파일과 <작업 폴더>/auto.json   끝 번호: 0 남은 것 없음 · 2 사람이 볼 것이 남음 · 1 실패
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadShowcase, say } from './lib.mjs';
@@ -45,7 +45,7 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
         dropped++; rounds = i + 3; sets = [];
         // 뒤 챕터의 번호가 당겨진다. 뺀 챕터의 실패 기록이 그 번호를 물려받은 챕터로 넘어가지 않게 비운다
         writeFileSync(join(sc.work, 'review', 'state.json'), '{}');
-        cpSync(file, join(sc.work, `plan-뺀챕터${dropped || ''}.json`)); f.chapters = f.chapters.filter((_, k) => !bad.some((c) => c.index === k)); writeFileSync(file, JSON.stringify(plan, null, 2) + '\n');
+        copyFileSync(file, join(sc.work, `plan-뺀챕터${dropped || ''}.json`)); f.chapters = f.chapters.filter((_, k) => !bad.some((c) => c.index === k)); writeFileSync(file, JSON.stringify(plan, null, 2) + '\n');
         note(`여러 번 해도 찍히지 않는 챕터를 뺐다: ${bad.map((c) => c.name).join(', ')}`); await must('draft');
       }
       continue;
