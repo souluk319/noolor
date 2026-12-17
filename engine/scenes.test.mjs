@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { forbidRe } from './lib.mjs';
 import { looseName, pageValue, scoreScene, textValue, whyNot } from './scenes.mjs';
-import { compile, eul, sideOf, wrap } from './draft.mjs';
+import { compile, eul, sideOf, wrap, pointAt } from './draft.mjs';
 
 const rules = { forbid: forbidRe({ readonly: {} }), production: false };
 const btn = (name, more = {}) => ({ kind: 'button', name, ...more });
@@ -110,4 +110,11 @@ test('장면을 다시 찾은 뒤에는 예전 번호로 만들지 않는다', (
   const s = { ...structuredClone(scenes), at: 'B' };
   assert.ok(compile({ base: 'http://x.test' }, s, { ...plan(), scenesAt: 'A' }).errors.some((e) => /다시 찾았다/.test(e)));
   assert.equal(compile({ base: 'http://x.test' }, s, { ...plan(), scenesAt: 'B' }).errors.length, 0);
+});
+
+test('촘촘한 표에서는 점이 옆줄로 넘어가지 않는다', () => {
+  const box = { x: 0.6, y: 0.5, w: 0.35, h: 0.03 };
+  assert.equal(pointAt('p', box, 'top')[3], -0.026);                                  // 옆에 아무것도 없으면 띄운다
+  assert.ok(pointAt('p', box, 'top', [[0.6, 0.46, 0.35, 0.03]])[3] >= 0);              // 윗줄이 있으면 그 줄 안에 둔다
+  assert.ok(pointAt('p', box, 'bottom', [[0.6, 0.54, 0.1, 0.03]])[3] <= 0);
 });

@@ -50,8 +50,12 @@ export const sideOf = (box, others = [], texts = []) => {
   return best;
 };
 const ANCHOR = { right: ['r', 0.014, 0], left: ['l', -0.014, 0], bottom: ['b', 0, 0.026], top: ['t', 0, -0.026] };
-const pointAt = (key, box, dir) => {
-  const [edge, dx, dy] = ANCHOR[dir];
+export const pointAt = (key, box, dir, texts = []) => {
+  let [edge, dx, dy] = ANCHOR[dir];
+  // 줄이 촘촘한 표에서는 띄운 점이 옆줄에 올라가 다른 줄을 가리키는 것처럼 보인다. 그러면 띄우지 않고 그 줄의 가장자리에 붙인다
+  const px = (edge === 'r' ? box.x + box.w : edge === 'l' ? box.x : box.x + box.w / 2) + dx, py = (edge === 't' ? box.y : edge === 'b' ? box.y + box.h : box.y + box.h / 2) + dy;
+  const near = (y, h) => py >= y - 0.004 && py <= y + h + 0.004, row = ([x, y, w, h]) => y + h <= box.y + 0.004 || y >= box.y + box.h - 0.004 ? near(y, h) && x < box.x + box.w && x + w > box.x : false;
+  if (dy && texts.some(row)) dy = dy > 0 ? -0.004 : 0.004;
   // 화면 끝에 닿으면 안쪽으로 들인다
   const x = (edge === 'r' ? box.x + box.w : edge === 'l' ? box.x : box.x + box.w / 2) + dx, y = (edge === 't' ? box.y : edge === 'b' ? box.y + box.h : box.y + box.h / 2) + dy;
   const inX = Math.min(0.98, Math.max(0.02, x)) - x, inY = Math.min(0.95, Math.max(0.05, y)) - y;
@@ -129,7 +133,7 @@ export const compile = (sc, scenes, plan) => {
         if (s.clip) { zoomed = false; return s; }
         const sh = shots.find((x) => x.name === s.shot), dir = sideOf(s.box, sh.boxes.filter((b) => b !== s.box), sh.texts);
         const zoom = s.zoom && !s.press && !zoomed; zoomed = zoom;
-        return { shot: s.shot, at: s.press ? 'press' : pointAt(s.key, s.box, dir), dir, say: wrap(s.say), ...(s.press ? { press: true } : {}), ...(zoom ? { zoom: true } : {}) };
+        return { shot: s.shot, at: s.press ? 'press' : pointAt(s.key, s.box, dir, sh.texts), dir, say: wrap(s.say), ...(s.press ? { press: true } : {}), ...(zoom ? { zoom: true } : {}) };
       });
       if (!done.some((s) => s.press)) errors.push(`${where}: 누르는 단계가 없다`);
       if (done.length && done[done.length - 1].clip) errors.push(`${where}: 누른 뒤 무엇이 달라졌는지 짚는 단계(see)가 없다`);
