@@ -76,10 +76,10 @@ test('중심 화면: 목록에 없는 이름은 다시 고르게 한다', async 
 
 // 도구를 흉내 내 순서만 본다
 const play = async (reviews, look = { fixes: [], cannot: [] }, opt = {}) => {
-  const dir = make({ '.work/review/review.json': {}, 'plan.json': opt.plan || { flows: [] } }), calls = [], ok = { fixed: [], todo: [], questions: [], recapture: [], chapters: [] };
+  const dir = make({ '.work/review/review.json': {}, 'plan.json': opt.plan || { flows: [] } }), calls = [], waits = [], ok = { fixed: [], todo: [], questions: [], recapture: [], chapters: [] };
   const run = async (t, ...a) => { calls.push([t, ...a].join(' ')); if (t === 'review') writeFileSync(join(dir, '.work/review/review.json'), JSON.stringify({ ...ok, ...(reviews.shift() || {}) })); return { code: opt.fail === t ? 1 : 0, text: '✘ 문제 1' }; };
   const ai = { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: ['a'] }), fillPlan: async () => { calls.push('FILL'); }, lookPlan: async () => { calls.push('LOOK'); return look; } };
-  return { r: await auto(dir, { run, ai, log: () => {} }), calls, dir };
+  return { r: await auto(dir, { run, ai, log: () => {}, wait: async (s) => { waits.push(s); } }), calls, dir, waits };
 };
 
 test('한 번에: 문제가 없으면 한 바퀴로 끝난다', async () => {
@@ -96,8 +96,8 @@ test('한 번에: 사진에서 고친 챕터를 다시 찍고, 못 고친 것은
   assert.ok(!r.ok && /이름이 보인다/.test(r.left[0]));
 });
 test('한 번에: 끝내 안 되면 성공이라고 하지 않는다', async () => {
-  const again = { recapture: ['main-1'], todo: ['로딩'], chapters: [] }, { r, calls } = await play([again, again, again, again]);
-  assert.ok(!r.ok && r.left.length && !calls.includes('check'));
+  const again = { recapture: ['main-1'], todo: ['로딩'], chapters: [] }, { r, calls, waits } = await play([again, again, again, again]);
+  assert.ok(!r.ok && r.left.length && !calls.includes('check')); assert.deepEqual(waits, [30, 120, 240]);   // 연달아 찍지 않는다
   assert.ok(!(await play([], undefined, { fail: 'check' })).r.ok);
   await assert.rejects(play([], undefined, { fail: 'capture' }), /capture 에서 멈췄다/);
 });

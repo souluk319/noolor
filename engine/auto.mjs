@@ -15,7 +15,7 @@ const runTool = (dir) => (tool, ...args) => new Promise((done) => {
 });
 
 // run·ai 를 바꿔 끼워 순서만 시험할 수 있다
-export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4, run = runTool(dirArg), ai = { pickFocus, writePlan, fillPlan, lookPlan }, log = say } = {}) => {
+export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4, run = runTool(dirArg), ai = { pickFocus, writePlan, fillPlan, lookPlan }, log = say, wait = (s) => new Promise((r) => { setTimeout(r, s * 1000); }) } = {}) => {
   const sc = loadShowcase(dirArg), at = STEPS.indexOf(from), t0 = Date.now(), left = [], history = [];
   if (at < 0) throw new Error(`from 은 ${STEPS.join(', ')} 가운데 하나다`);
   const note = (t) => { history.push(t); log(`[${Math.round((Date.now() - t0) / 1000)}초] ${t}`); };
@@ -34,6 +34,8 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
     review.fixed.forEach((x) => note(`고침: ${x}`));
     sets = review.recapture;
     if (sets.length) {
+      // 제품이 잠시 바쁜 것(동기화, 느린 조회)일 수 있다. 연달아 찍지 않고 점점 길게 기다린다. 가릴 것만 바뀐 경우는 기다리지 않는다
+      if (review.todo.length && i < rounds) { const s = [30, 120, 240][Math.min(i, 3) - 1]; note(`제품이 잠시 바쁠 수 있어 ${s}초 기다린다`); await wait(s); }
       if (review.chapters.some((c) => c.refill)) { note('바뀐 장면의 문구를 쓴다'); await ai.fillPlan(dirArg); await must('draft'); }
       if (i === rounds) {
         // 끝내 안 되는 챕터는 빼고, 되는 챕터만으로 완성본을 낸다
