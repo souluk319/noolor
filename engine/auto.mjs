@@ -1,8 +1,8 @@
 // 한 번에 만들기: 둘러보기부터 검토까지 이어서 돈다. 사람은 주소와 계정만 준비한다.
-// 실행: node engine/auto.mjs <쇼케이스 폴더> [--from=explore|scenes|write|capture] [--focus=화면,…] [--rounds=3]
+// 실행: node engine/auto.mjs <쇼케이스 폴더> [--from=explore|scenes|write|capture] [--focus=화면,…] [--rounds=4]
 // 결과: 재생 파일과 <작업 폴더>/auto.json   끝 번호: 0 남은 것 없음 · 2 사람이 볼 것이 남음 · 1 실패
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadShowcase, say } from './lib.mjs';
@@ -15,7 +15,7 @@ const runTool = (dir) => (tool, ...args) => new Promise((done) => {
 });
 
 // run·ai 를 바꿔 끼워 순서만 시험할 수 있다
-export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 3, run = runTool(dirArg), ai = { pickFocus, writePlan, fillPlan, lookPlan }, log = say } = {}) => {
+export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4, run = runTool(dirArg), ai = { pickFocus, writePlan, fillPlan, lookPlan }, log = say } = {}) => {
   const sc = loadShowcase(dirArg), at = STEPS.indexOf(from), t0 = Date.now(), left = [], history = [];
   if (at < 0) throw new Error(`from 은 ${STEPS.join(', ')} 가운데 하나다`);
   const note = (t) => { history.push(t); log(`[${Math.round((Date.now() - t0) / 1000)}초] ${t}`); };
@@ -27,7 +27,7 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 3,
   }
   if (at <= 2) { note(`이야기를 고르고 문구를 쓴다`); note(`챕터: ${(await ai.writePlan(dirArg)).chapters.join(', ')}`); }
   await must('draft'); if (at <= 2) await must('theme', '--apply');
-  let sets = [], ok = false, review = null, looked = false;
+  let sets = [], ok = false, review = null, looked = false, dropped = false;
   for (let i = 1; i <= rounds && !ok; i++) {
     note(`찍는다${sets.length ? ` (${sets.join(', ')} 만)` : ''}`); await must('capture', ...sets);
     await must('review', '--apply'); review = JSON.parse(readFileSync(join(sc.work, 'review', 'review.json'), 'utf8'));
@@ -35,7 +35,14 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 3,
     sets = review.recapture;
     if (sets.length) {
       if (review.chapters.some((c) => c.refill)) { note('바뀐 장면의 문구를 쓴다'); await ai.fillPlan(dirArg); await must('draft'); }
-      if (i === rounds) left.push(`다시 찍어야 할 세트가 남았다: ${sets.join(', ')}`);
+      if (i === rounds) {
+        // 끝내 안 되는 챕터는 빼고, 되는 챕터만으로 완성본을 낸다
+        const bad = review.chapters.filter((c) => sets.includes(c.set)), file = join(sc.dir, 'plan.json'), plan = JSON.parse(readFileSync(file, 'utf8')), f = plan.flows.find((x) => x.id === bad[0]?.flow);
+        if (dropped || !bad.length || !f || bad.length >= f.chapters.length) { left.push(`다시 찍어야 할 세트가 남았다: ${sets.join(', ')}`); continue; }
+        dropped = true; rounds += 2; sets = [];
+        cpSync(file, join(sc.work, 'plan-뺀챕터.json')); f.chapters = f.chapters.filter((_, k) => !bad.some((c) => c.index === k)); writeFileSync(file, JSON.stringify(plan, null, 2) + '\n');
+        note(`여러 번 해도 찍히지 않는 챕터를 뺐다: ${bad.map((c) => c.name).join(', ')}`); await must('draft');
+      }
       continue;
     }
     await must('build');
@@ -59,7 +66,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
   try {
     for (const t of ['scenes', 'draft', 'review']) if (!existsSync(join(HERE, `${t}.mjs`))) throw new Error(`engine/${t}.mjs 가 없다`);
-    const r = await auto(args.find((a) => !a.startsWith('--')), { from: opt('from'), focus: opt('focus')?.split(',').filter(Boolean), rounds: Number(opt('rounds')) || 3 });
+    const r = await auto(args.find((a) => !a.startsWith('--')), { from: opt('from'), focus: opt('focus')?.split(',').filter(Boolean), rounds: Number(opt('rounds')) || 4 });
     r.left.forEach((x) => say('남은 것 · ' + x)); say(r.ok ? `끝: 남은 것 없음 (${r.seconds}초)` : `끝: 사람이 볼 것 ${r.left.length}건 (${r.seconds}초)`);
     process.exitCode = r.ok ? 0 : 2;
   } catch (e) { console.error('한 번에 만들기 실패:', e.message); process.exit(1); }

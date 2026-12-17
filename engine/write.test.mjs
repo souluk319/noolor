@@ -76,10 +76,10 @@ test('중심 화면: 목록에 없는 이름은 다시 고르게 한다', async 
 
 // 도구를 흉내 내 순서만 본다
 const play = async (reviews, look = { fixes: [], cannot: [] }, opt = {}) => {
-  const dir = make({ '.work/review/review.json': {} }), calls = [], ok = { fixed: [], todo: [], questions: [], recapture: [], chapters: [] };
+  const dir = make({ '.work/review/review.json': {}, 'plan.json': opt.plan || { flows: [] } }), calls = [], ok = { fixed: [], todo: [], questions: [], recapture: [], chapters: [] };
   const run = async (t, ...a) => { calls.push([t, ...a].join(' ')); if (t === 'review') writeFileSync(join(dir, '.work/review/review.json'), JSON.stringify({ ...ok, ...(reviews.shift() || {}) })); return { code: opt.fail === t ? 1 : 0, text: '✘ 문제 1' }; };
   const ai = { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: ['a'] }), fillPlan: async () => { calls.push('FILL'); }, lookPlan: async () => { calls.push('LOOK'); return look; } };
-  return { r: await auto(dir, { run, ai, log: () => {} }), calls };
+  return { r: await auto(dir, { run, ai, log: () => {} }), calls, dir };
 };
 
 test('한 번에: 문제가 없으면 한 바퀴로 끝난다', async () => {
@@ -96,8 +96,14 @@ test('한 번에: 사진에서 고친 챕터를 다시 찍고, 못 고친 것은
   assert.ok(!r.ok && /이름이 보인다/.test(r.left[0]));
 });
 test('한 번에: 끝내 안 되면 성공이라고 하지 않는다', async () => {
-  const again = { recapture: ['main-1'], todo: ['로딩'], chapters: [] }, { r, calls } = await play([again, again, again]);
+  const again = { recapture: ['main-1'], todo: ['로딩'], chapters: [] }, { r, calls } = await play([again, again, again, again]);
   assert.ok(!r.ok && r.left.length && !calls.includes('check'));
   assert.ok(!(await play([], undefined, { fail: 'check' })).r.ok);
   await assert.rejects(play([], undefined, { fail: 'capture' }), /capture 에서 멈췄다/);
+});
+test('한 번에: 끝내 안 되는 챕터는 빼고 나머지로 완성한다', async () => {
+  const bad = { recapture: ['main-2'], todo: ['자리'], chapters: [{ flow: 'main', index: 1, set: 'main-2', name: '둘째' }] };
+  const { r, calls, dir } = await play([bad, bad, bad, bad], undefined, { plan: { flows: [{ id: 'main', chapters: [{ name: '첫째' }, { name: '둘째' }] }] } });
+  assert.ok(r.ok && calls.at(-1) === 'check' && r.history.some((x) => /뺐다: 둘째/.test(x)));
+  assert.deepEqual(json(dir, 'plan.json').flows[0].chapters.map((c) => c.name), ['첫째']);
 });
