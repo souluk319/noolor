@@ -42,7 +42,8 @@ test('페이지의 "불러오는 중" 구간을 재고, 페이지가 바뀌어�
   await page.waitForTimeout(200);
   const spans = await log.stop();
   assert.equal(spans.length, 3, `구간 3개여야 한다: ${JSON.stringify(spans)}`);
-  const ms = spans.map(([a, b]) => Math.round((b - a) * 1000));
+  // 구간은 앞뒤 여유(50ms + 120ms)만큼 실제 로딩보다 길다
+  const ms = spans.map(([a, b]) => Math.round((b - a) * 1000) - 170);
   assert.ok(ms[0] >= 80 && ms[0] <= 300, `첫 구간 ${ms[0]}ms`);
   assert.ok(ms[1] >= 200 && ms[1] <= 450, `둘째 구간 ${ms[1]}ms`);
   assert.ok(ms[2] >= 150 && ms[2] <= 400, `셋째 구간 ${ms[2]}ms`);
@@ -63,15 +64,18 @@ test('로딩 화면이 나타난 순간보다 늦게 구간을 열지 않는다(
   await page.goto(`${srv.url}/returns.html`);
   const log = await installLoadingLog(page, { app: { main: 'body' } });
   await log.start();
-  const shown = [];
+  const shown = [], gone = [];
   for (let i = 0; i < 8; i++) {
     await page.waitForTimeout(37 + i * 7);   // 40ms 확인 주기와 어긋나게 넣는다
     shown.push(await page.evaluate(() => { const d = document.createElement('p'); d.className = 'w'; d.textContent = '불러오는 중'; document.body.append(d); return Date.now() / 1000; }));
     await page.waitForTimeout(120);
-    await page.evaluate(() => document.querySelector('p.w').remove());
+    gone.push(await page.evaluate(() => { document.querySelector('p.w').remove(); return Date.now() / 1000; }));
+    await page.waitForTimeout(200);   // 끝 여유(120ms)보다 길게 쉬어 구간이 겹치지 않게
   }
   await page.waitForTimeout(100);
   const spans = await log.stop();
   assert.equal(spans.length, 8, JSON.stringify(spans));
   spans.forEach(([a], i) => assert.ok(a <= shown[i], `${i}번째 구간이 ${Math.round((a - shown[i]) * 1000)}ms 늦게 열림`));
+  // 로딩이 사라진 뒤 화면에 다시 그려지기까지의 프레임도 구간 안에 들어야 한다
+  spans.forEach(([, b], i) => assert.ok(b >= gone[i] + 0.1, `${i}번째 구간이 사라진 뒤 ${Math.round((b - gone[i]) * 1000)}ms 만에 닫힘`));
 });
