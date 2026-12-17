@@ -166,3 +166,7 @@ test('프로필 머리글자: 이름 바로 윗줄에 따로 선 것만 바꾼�
   assert.deepEqual(initialRule('K7k-Admin', 'Demo Admin', '로그\nKA\nK7k-Admin\n@id'), ['^\\s*KA\\s*$', 'g', 'DA']);
   assert.equal(initialRule('K7k-Admin', 'Demo Admin', '로그\n전체\nK7k-Admin'), null); assert.equal(initialRule('hong-id', 'demo-user', '@hong-id'), null);
 });
+test('한 번에: 늦게 생긴 첫 문제는 짧게 기다린다', async () => {
+  const { r, waits } = await play([{ recapture: ['main-1'] }, { recapture: ['main-1'], todo: ['로딩'] }]);
+  assert.ok(r.ok); assert.deepEqual(waits, [30]);
+});

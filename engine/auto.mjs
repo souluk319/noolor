@@ -27,7 +27,7 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
   }
   if (at <= 2) { note(`이야기를 고르고 문구를 쓴다`); note(`챕터: ${(await ai.writePlan(dirArg)).chapters.join(', ')}`); }
   await must('draft'); if (at <= 2) await must('theme', '--apply');
-  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = 0;
+  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = 0, waits = 0;
   for (let i = 1; i <= rounds && !ok; i++) {
     note(`찍는다${sets.length ? ` (${sets.join(', ')} 만)` : ''}`); await must('capture', ...sets);
     await must('review', '--apply'); review = JSON.parse(readFileSync(join(sc.work, 'review', 'review.json'), 'utf8'));
@@ -36,7 +36,7 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
     const stuck = review.chapters.filter((c) => c.stop);
     if (sets.length || stuck.length) {
       // 제품이 잠시 바쁜 것(동기화, 느린 조회)일 수 있다. 연달아 찍지 않고 점점 길게 기다린다. 가릴 것만 바뀐 경우는 기다리지 않는다
-      if (review.todo.length && i < rounds && !stuck.length) { const s = [30, 120, 240][Math.min(i, 3) - 1]; note(`제품이 잠시 바쁠 수 있어 ${s}초 기다린다`); await wait(s); }
+      if (review.todo.length && i < rounds && !stuck.length) { const s = [30, 120, 240][Math.min(waits++, 2)]; note(`제품이 잠시 바쁠 수 있어 ${s}초 기다린다`); await wait(s); }
       if (review.chapters.some((c) => c.refill)) { note('바뀐 장면의 문구를 쓴다'); await ai.fillPlan(dirArg); await must('draft'); }
       if (i === rounds || stuck.length) {
         // 끝내 안 되는 챕터는 빼고, 되는 챕터만으로 완성본을 낸다
