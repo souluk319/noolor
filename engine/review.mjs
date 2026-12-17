@@ -115,9 +115,11 @@ export const review = (dirArg, { apply = false } = {}) => {
   for (const c of chapters) {
     const bad = c.issues.length + c.steps.reduce((a, s) => a + s.issues.length, 0), s = (state[c.id] ??= { tries: 0, seen: '', tried: [] });
     const now = plan?.flows.find((f) => f.id === c.flow)?.chapters[c.index];
-    if (!bad) { s.tries = 0; s.seen = ''; continue; }
+    if (!bad) { s.tries = 0; s.seen = ''; s.again = 0; continue; }
     const h = hash([now, sc.cfg.flows.find((f) => f.id === c.flow).chapters[c.index]]);
-    if (s.seen && s.seen !== h) s.tries++;
+    if (s.seen && s.seen !== h) { s.tries++; s.again = 0; } else if (s.seen && apply) s.again = (s.again || 0) + 1;
+    // 그대로 다시 찍었는데 또 같은 자리에서 막히면 그때뿐인 문제가 아니다. 장면을 바꾼다
+    if (s.again && c.issues.length) c.broken = true;
     s.seen = h;
     if (s.tries >= MAX_TRIES) { c.stop = true; questions.push({ chapter: c.id, ask: `${MAX_TRIES}번 고쳐도 문제가 남았다. 이 챕터를 빼거나 보여 줄 화면을 사람이 정한다` }); continue; }
     // 덜 떴거나 자리를 못 읽은 것은 그때뿐일 수 있다. 장면을 바꾸지 않고 다시 찍게만 한다

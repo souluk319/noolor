@@ -98,4 +98,6 @@ test('그때뿐일 수 있는 문제는 장면을 바꾸지 않고 다시 찍게
   const dir = make({ failed: ['01-start: 로딩이 끝나지 않은 채로 찍혔을 수 있음'], text: '정책 위반 10건' }), r = review(dir, { apply: true });
   assert.equal(json(dir, 'plan.json').flows[0].chapters[0].story, 's1');
   assert.deepEqual(r.recapture, ['main-1']); assert.equal(r.fixed.length, 0);
+  // 그대로 다시 찍어도 또 막히면 장면을 바꾼다
+  assert.equal(review(dir, { apply: true }).fixed.length, 1); assert.equal(json(dir, 'plan.json').flows[0].chapters[0].scene, 'm3');
 });
