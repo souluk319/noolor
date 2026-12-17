@@ -170,7 +170,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   try {
     const r = draft(args.find((a) => !a.startsWith('--')), { fresh: args.includes('--new'), replace: args.includes('--replace') });
-    if (r.errors) { console.error(`plan.json 을 더 채워야 합니다 (${r.planFile}):`); r.errors.forEach((e) => console.error('  · ' + e)); process.exit(2); }
+    if (r.errors) { console.error(`plan.json 을 더 채워야 합니다 (${r.planFile}):`); r.errors.forEach((e) => console.error('  · ' + e)); process.exit(1); }
     if (r.made === 'plan') { say(`뼈대를 만들었습니다: ${r.planFile}`); say('사진(작업 폴더의 scenes/)을 열어 보고 이야기를 고른 뒤 문구를 채우고 다시 부르세요'); }
     else { say(`초안을 적었습니다: 세트 ${r.sets.join(', ')} · 단계 ${r.steps}`); say('다음: theme(apply) → capture → build → check'); }
   } catch (e) { console.error('초안 만들기 실패:', e.message); process.exit(1); }
