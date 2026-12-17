@@ -54,7 +54,10 @@ test('가리는 배치: 해당 환경과 단계가 콘솔·보고서에 나오�
   for (const name of PHONES) {
     const { next } = report.browsers[name];
     assert.ok(next.bad.some((b) => b.includes('delay/c0-13') && b.includes('진행 막대')), `${name}: ${JSON.stringify(next)}`);
-    assert.match(text, new RegExp(`✘ ${name}[^\\n]*'다음' 버튼 \\d+회 누름, 문제 [1-9][^\\n]*\\n\\s+· [^\\n]*delay/c0-`));
+    // 이 환경의 요약 줄 아래(다음 요약 줄 전)에 가려진 단계가 적혀야 한다
+    const block = text.split(/\n(?=[✔✘])/).find((b) => b.startsWith(`✘ ${name}`)) || '';
+    assert.match(block, /'다음' 버튼 0회 누름, 문제 9/, name);
+    assert.match(block, /· delay\/c0-13 다음 버튼 가림 · 진행 막대/, name);
   }
   assert.ok(report.problems >= PHONES.reduce((n, name) => n + report.browsers[name].next.bad.length, 0));
 });
