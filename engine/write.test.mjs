@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { auto } from './auto.mjs';
-import { fillPlan, initialRule, lookPlan, nameIssues, nameRule, personIssues, pickFocus, planIssues, testLines, fullNames, testNames, testPackages, until, writePlan } from './write.mjs';
+import { fillPlan, initialRule, lookPlan, nameIssues, nameRule, personIssues, pickFocus, planIssues, testLines, fullNames, testImages, testNames, testPackages, until, writePlan } from './write.mjs';
 
 const see = (...t) => t.map((text) => ({ text }));
 const scenes = {
@@ -79,7 +79,7 @@ test('중심 화면: 목록에 없는 이름은 다시 고르게 한다', async 
 const play = async (reviews, look = { fixes: [], cannot: [] }, opt = {}) => {
   const dir = make({ '.work/review/review.json': {}, 'plan.json': opt.plan || { flows: [] } }), calls = [], waits = [], ok = { fixed: [], todo: [], questions: [], recapture: [], chapters: [] };
   const run = async (t, ...a) => { calls.push([t, ...a].join(' ')); if (t === 'review') writeFileSync(join(dir, '.work/review/review.json'), JSON.stringify({ ...ok, ...(reviews.shift() || {}) })); return { code: opt.fail === t ? 1 : 0, text: '✘ 문제 1' }; };
-  const ai = { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: ['a'] }), fillPlan: async () => { calls.push('FILL'); }, lookPlan: async () => { calls.push('LOOK'); return Array.isArray(look) ? look.shift() : look; } };
+  const ai = { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: ['a'] }), fillPlan: async () => { calls.push('FILL'); }, lookPlan: async () => { calls.push('LOOK'); if (opt.lookFail) throw new Error('3번 써도'); return Array.isArray(look) ? look.shift() : look; } };
   return { r: await auto(dir, { run, ai, log: () => {}, wait: async (s) => { waits.push(s); } }), calls, dir, waits };
 };
 
@@ -205,4 +205,10 @@ test('뒤가 잘린 이름은 화면 글자에서 온전한 이름을 찾아 바
   const text = 'library/alpine-2590-20261019-a1@sha256:ab\nlibrary/alpine-2590-20261019-b2\nlibrary/native-2590', cut = (from) => fullNames([{ from, to: 'web-image' }], text);
   assert.deepEqual(cut('library/alpine-2590-20261019…'), [{ from: 'alpine-2590-20261019-a1', to: 'web-image' }, { from: 'alpine-2590-20261019-b2', to: 'web-image-b' }]);
   assert.deepEqual(cut('native-2...'), [{ from: 'native-2590', to: 'web-image' }]); assert.equal(cut('없는-이름-1…')[0].from, '없는-이름-1…'); assert.equal(cut('native-2590')[0].from, 'native-2590');
+});
+test('묶음/이름 꼴의 시험용 이미지 이름도 후보다', () => {
+  assert.deepEqual(testImages('library/alpine-2590-20261019-multi · 현재 태그 3.20\nlibrary/alpine-staging · 다이제스트\nlibrary/node-exporter\nhttps://a.test/x/qa-page'), ['alpine-2590-20261019-multi', 'alpine-staging']);
+});
+test('한 번에: 사진 검토가 실패해도 만든 것을 내놓고, 검토하지 못했다고 알린다', async () => {
+  const { r, calls } = await play([], undefined, { lookFail: true }); assert.ok(calls.includes('check')); assert.ok(!r.ok && /검토를 마치지 못했다/.test(r.left[0]));
 });

@@ -56,7 +56,8 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
     await must('draft', '--place'); await must('build');   // 말풍선을 실제로 찍힌 자리에 맞춘다
     if (looks < 3) {
       await must('shots', 'main'); stale = false; note('방문자 눈으로 사진을 본다');
-      const r = await ai.lookPlan(dirArg), names = r.names || [], again = r.retake || []; seen = r.cannot.map((x) => `사진에서 본 것: ${x}`);
+      // 검토가 실패해도 만든 것은 내놓고, 검토하지 못했다고 알린다
+      const r = await ai.lookPlan(dirArg).catch((e) => ({ fixes: [], cannot: [`사진 검토를 마치지 못했다: ${e.message.split('\n').slice(0, 2).join(' ').slice(0, 200)}`] })), names = r.names || [], again = r.retake || []; seen = r.cannot.map((x) => `사진에서 본 것: ${x}`);
       // 고친 것이 있으면 고친 결과를 다시 본다. 보는 것은 세 번까지다
       looks++;
       if (names.length) { renamed.push(...names); note(`화면의 이름을 예시 이름으로 바꿨다: ${names.map((v) => `${v.from} → ${v.to}`).join(', ')}`); }
