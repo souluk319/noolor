@@ -11,7 +11,7 @@
 ## 1. 준비
 
 ```
-node --version                                   # 18 이상이어야 한다. 없으면 사용자에게 nodejs.org LTS 설치를 부탁하고 멈춘다
+node --version                                   # 20 이상이어야 한다. 없으면 사용자에게 nodejs.org LTS 설치를 부탁하고 멈춘다
 npm install
 npx playwright install chromium firefox webkit
 node engine/doctor.mjs                           # 빠진 것을 알려 준다
