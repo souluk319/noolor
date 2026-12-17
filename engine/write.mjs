@@ -100,8 +100,11 @@ export const chapterIssues = (scenes, c, where) => {
   if (!c.moves[c.moves.length - 1].see.length) out.push(`${where}: 마지막 누르기 뒤에는 무엇이 달라졌는지(see) 적는다`);
   return out;
 };
-export const planIssues = (scenes, p) => {
+export const planIssues = (scenes, p, units = []) => {
   const out = [], n = p.chapters.length;
+  // 한 화면이 여러 챕터를 차지하면 제품의 일부만 보인다. 다른 화면의 이야기가 있으면 하나씩만 쓴다
+  const pages = p.chapters.map((c) => unitOf(scenes, c.use)?.page).filter(Boolean), twice = pages.find((x, i) => pages.indexOf(x) !== i), free = [...new Set(units.map((u) => u.page))].filter((x) => !pages.includes(x));
+  if (twice && free.length) out.push(`'${twice}' 화면으로 챕터를 둘 이상 만들었다. 하나만 남기고, 다른 화면(${free.join(', ')})에 쓸 만한 이야기가 있으면 그것을 쓴다. 없으면 챕터를 줄인다`);
   if (n < 1 || n > 4) out.push('챕터는 1~4개로 한다');
   if (new Set(p.chapters.map((c) => c.use)).size !== n) out.push('같은 이야기를 두 번 쓰지 않는다');
   const ends = p.chapters.map((c) => { const u = unitOf(scenes, c.use), m = u?.moves[c.moves.length - 1]; return m && `${m.to || ''}|${tight(m.name)}`; }).filter(Boolean);
@@ -135,17 +138,23 @@ export const pickFocus = async (dir, ask = askClaude) => {
   const r = await until(ask, { cwd, system: RULES, schema: obj({ product: S, focus: arr(S) }), prompt: `${about(sc)}\n\n둘러본 화면이다. 이 제품이 무엇을 막거나 해결하는지 한 문장(product)으로 정하고, 그것을 가장 잘 보여 줄 화면 4~6개의 이름(focus)을 중요한 순서로 고른다. 궁금한 화면은 사진을 연다. 사용자·설정·기록처럼 어느 제품에나 있는 관리 화면은 뺀다.\n\n${lines.join('\n')}` },
     (x) => [...(x.focus.length < 3 || x.focus.length > 6 ? ['focus 는 4~6개로 한다'] : []), ...x.focus.filter((n) => !names.includes(flat(n))).map((n) => `'${n}' 은(는) 목록에 없는 이름이다`)]);
   say(`제품: ${r.product}`);
+  // 여기서 판단한 제품의 핵심을 문구 단계가 이어받는다
+  writeFileSync(join(sc.work, 'focus.json'), JSON.stringify({ product: flat(r.product), focus: r.focus.map(flat) }, null, 2));
   return r.focus.map(flat);
 };
 
 const open = (dir) => { const sc = loadShowcase(dir), cwd = join(sc.work, 'scenes'); if (!existsSync(join(cwd, 'scenes.json'))) throw new Error('장면 찾기 결과가 없습니다. scenes 를 먼저 돌리세요'); return { sc, cwd, scenes: read(join(cwd, 'scenes.json')), file: join(sc.dir, 'plan.json') }; };
 const save = (sc, file, plan) => { if (existsSync(file)) { mkdirSync(sc.work, { recursive: true }); cpSync(file, join(sc.work, `plan-${stamp()}.json`)); } writeFileSync(file, JSON.stringify(plan, null, 2) + '\n'); };
 
+const perPage = (list, n) => list.filter((m, i) => list.slice(0, i).filter((x) => x.page === m.page).length < n);
+
 export const writePlan = async (dir, ask = askClaude) => {
   const { sc, cwd, scenes, file } = open(dir);
-  const units = [...scenes.stories.map((s) => unitOf(scenes, s.id)), ...scenes.scenes.filter((m) => m.score >= 5 && m.see?.length).slice(0, 12).map((m) => unitOf(scenes, m.id))].filter(Boolean);
+  const units = [...scenes.stories.map((s) => unitOf(scenes, s.id)), ...perPage(scenes.scenes.filter((m) => m.score >= 5 && m.see?.length), 4).map((m) => unitOf(scenes, m.id))].filter(Boolean);
   if (!units.length) throw new Error('이야기로 쓸 장면이 없습니다');
-  const r = await until(ask, { cwd, system: RULES, schema: PLAN, prompt: `${about(sc)}\n\n도구가 제품을 실제로 눌러 보고 찾은 이야기(s)와 한 번 누르는 장면(m)이다. 쓸 만한 것의 사진을 열어 보고 3개 안팎의 챕터로 데모를 짠다. 이야기는 앞에서부터 필요한 만큼만 쓰고 끝내도 된다(moves 를 짧게).\n- look: 누르기 전 첫 화면에서 먼저 볼 것. 하나 또는 빈 목록\n- title: 이 데모가 약속하는 것 한 문장. subtitle: 무엇을 눌러 보게 되는지\n- tab: 주제 이름. pain: 사는 사람이 지금 겪는 문제. promise: 그것이 어떻게 달라지나\n\n${units.map(unitText).join('\n\n')}` }, (p) => planIssues(scenes, p));
+  const known = existsSync(join(sc.work, 'focus.json')) ? read(join(sc.work, 'focus.json')) : null;
+  const core = known ? `\n\n앞서 판단한 이 제품의 핵심: ${known.product}\n중요한 화면 순서: ${known.focus.join(', ')}\n첫 챕터는 이 핵심을 가장 잘 보여 주는 이야기로 한다. 챕터를 다 보면 이 핵심 문장이 전해져야 한다. 앞 순서 화면의 장면이 비었거나 약하면 다른 장면 번호를 찾아보고, 정말 쓸 것이 없을 때만 다음 화면으로 넘어간다.` : '';
+  const r = await until(ask, { cwd, system: RULES, schema: PLAN, prompt: `${about(sc)}${core}\n\n도구가 제품을 실제로 눌러 보고 찾은 이야기(s)와 한 번 누르는 장면(m)이다. 쓸 만한 것의 사진을 열어 보고 3개 안팎의 챕터로 데모를 짠다. 이야기는 앞에서부터 필요한 만큼만 쓰고 끝내도 된다(moves 를 짧게).\n- look: 누르기 전 첫 화면에서 먼저 볼 것. 하나 또는 빈 목록\n- title: 이 데모가 약속하는 것 한 문장. subtitle: 무엇을 눌러 보게 되는지\n- tab: 주제 이름. pain: 사는 사람이 지금 겪는 문제. promise: 그것이 어떻게 달라지나\n\n${units.map(unitText).join('\n\n')}` }, (p) => planIssues(scenes, p, units));
   save(sc, file, { scenesAt: scenes.at, audience: r.audience, pain: r.pain, promise: r.promise, flows: [{ id: 'main', tab: flat(r.tab), title: flat(r.title), subtitle: flat(r.subtitle), chapters: r.chapters.map((c) => toChapter(scenes, c)) }] });
   return { file, chapters: r.chapters.map((c) => `${flat(c.name)}(${c.use})`) };
 };

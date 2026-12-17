@@ -33,6 +33,12 @@ test('기준: 숫자, 없는 버튼 이름, 꾸민 말, 없는 번호를 거른�
   assert.match(planIssues(scenes, plan({ chapters: [ch(), ch()] })).join('\n'), /두 번 쓰지 않는다/);
 });
 
+test('한 화면으로 챕터를 여럿 만들면 다른 화면을 쓰게 한다', () => {
+  const two = plan({ chapters: [ch(), ch({ use: 'm1', moves: [{ say: "'주문 목록'을 엽니다.", see: [{ point: 0, say: '주문을 봅니다.' }] }] })] });
+  assert.match(planIssues(scenes, two, [{ page: '홈' }, { page: '반품' }]).join(), /둘 이상[^]*반품/);
+  assert.deepEqual(planIssues(scenes, two, [{ page: '홈' }]), []);   // 쓸 화면이 하나뿐이면 괜찮다
+});
+
 test('어긋나면 이유를 붙여 다시 묻고, 끝내 안 되면 멈춘다', async () => {
   const asked = [], ask = async (r) => { asked.push(r.prompt); return asked.length; };
   assert.equal(await until(ask, { prompt: 'P' }, (x) => (x < 2 ? ['짧다'] : [])), 2);
