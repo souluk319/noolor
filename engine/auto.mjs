@@ -6,16 +6,17 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadShowcase, say } from './lib.mjs';
-import { fillPlan, lookPlan, pickFocus, writePlan } from './write.mjs';
+import { fillPlan, lookPlan, pickFocus, sweepNames, writePlan } from './write.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), STEPS = ['explore', 'scenes', 'write', 'capture'];
+const flatten = (e) => e.message.split('\n').slice(0, 2).join(' ').slice(0, 200);
 const runTool = (dir) => (tool, ...args) => new Promise((done) => {
   const c = spawn(process.execPath, [join(HERE, `${tool}.mjs`), dir, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
   let text = ''; for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { text += d; }); c.on('close', (code) => done({ code, text }));
 });
 
 // run·ai 를 바꿔 끼워 순서만 시험할 수 있다
-export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4, run = runTool(dirArg), ai = { pickFocus, writePlan, fillPlan, lookPlan }, log = say, wait = (s) => new Promise((r) => { setTimeout(r, s * 1000); }) } = {}) => {
+export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4, run = runTool(dirArg), ai = { pickFocus, writePlan, fillPlan, lookPlan, sweepNames }, log = say, wait = (s) => new Promise((r) => { setTimeout(r, s * 1000); }) } = {}) => {
   const sc = loadShowcase(dirArg), at = STEPS.indexOf(from), t0 = Date.now(), left = [], history = [], renamed = [];
   if (at < 0) throw new Error(`from 은 ${STEPS.join(', ')} 가운데 하나다`);
   const note = (t) => { history.push(t); log(`[${Math.round((Date.now() - t0) / 1000)}초] ${t}`); };
@@ -27,9 +28,9 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
   }
   if (at <= 2) { note(`이야기를 고르고 문구를 쓴다`); note(`챕터: ${(await ai.writePlan(dirArg)).chapters.join(', ')}`); }
   await must('draft'); if (at <= 2) await must('theme', '--apply');
-  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = 0, fails = 0, waited = 0;
-  // 실패만 센다. 가릴 것을 더했거나 문구를 고쳐 다시 찍는 것은 실패가 아니다. 어떤 경우에도 열여섯 바퀴를 넘지 않는다
-  for (let i = 1; i <= 16 && !ok; i++) {
+  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = 0, fails = 0, waited = 0, sweeps = 0, unnamed = [];
+  // 실패만 센다. 가릴 것을 더했거나 문구를 고쳐 다시 찍는 것은 실패가 아니다. 어떤 경우에도 스무 바퀴를 넘지 않는다
+  for (let i = 1; i <= 20 && !ok; i++) {
     note(`찍는다${sets.length ? ` (${sets.join(', ')} 만)` : ''}`); await must('capture', ...sets);
     await must('review', '--apply'); review = JSON.parse(readFileSync(join(sc.work, 'review', 'review.json'), 'utf8'));
     review.fixed.forEach((x) => note(`고침: ${x}`));
@@ -37,7 +38,7 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
     const stuck = review.chapters.filter((c) => c.stop);
     if (sets.length || stuck.length) {
       if (review.todo.length) fails++;
-      const over = fails >= rounds || stuck.length > 0 || i === 16;
+      const over = fails >= rounds || stuck.length > 0 || i === 20;
       // 제품이 잠시 바쁜 것(동기화, 느린 조회)일 수 있다. 연달아 찍지 않고 점점 길게 기다린다. 가릴 것만 바뀐 경우는 기다리지 않는다
       if (review.todo.length && !over) { const s = [30, 120, 240][Math.min(fails, 3) - 1]; note(`제품이 잠시 바쁠 수 있어 ${s}초 기다린다`); await wait(s); }
       if (review.chapters.some((c) => c.refill)) { note('바뀐 장면의 문구를 쓴다'); await ai.fillPlan(dirArg); await must('draft'); }
@@ -53,22 +54,33 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
       }
       continue;
     }
+    // 시험용 이름은 새 이름이 나오지 않을 때까지 정리한다. 제품의 목록이 바뀌면 다시 찍은 화면에 새 이름이 들어온다
+    if (sweeps < 6) {
+      const r = await ai.sweepNames(dirArg).catch((e) => ({ names: [], nameSets: [], left: [], error: flatten(e) }));
+      sweeps = r.error ? 6 : sweeps + 1; unnamed = r.error ? [`시험용 이름 정리를 마치지 못했다: ${r.error}`] : r.left.length ? [`시험용으로 보이는 이름이 남았다: ${r.left.slice(0, 8).join(', ')}`] : [];
+      if (r.names.length) {
+        renamed.push(...r.names); note(`시험용 이름을 예시 이름으로 바꿨다: ${r.names.map((v) => `${v.from} → ${v.to}`).join(', ')}`);
+        // 마지막으로 바꾼 뒤의 화면은 다시 훑지 못한다. 사람이 보게 한다
+        if (sweeps === 6) unnamed = ['목록이 계속 바뀌어 새로 들어온 시험용 이름을 끝까지 확인하지 못했다'];
+        sets = r.nameSets; stale = true; continue;
+      }
+    }
     await must('draft', '--place'); await must('build');   // 말풍선을 실제로 찍힌 자리에 맞춘다
     if (looks < 3) {
       await must('shots', 'main'); stale = false; note('방문자 눈으로 사진을 본다');
       // 검토가 실패해도 만든 것은 내놓고, 검토하지 못했다고 알린다
-      const r = await ai.lookPlan(dirArg).catch((e) => ({ fixes: [], cannot: [`사진 검토를 마치지 못했다: ${e.message.split('\n').slice(0, 2).join(' ').slice(0, 200)}`] })), names = r.names || [], again = r.retake || []; seen = r.cannot.map((x) => `사진에서 본 것: ${x}`);
+      const r = await ai.lookPlan(dirArg).catch((e) => ({ fixes: [], cannot: [`사진 검토를 마치지 못했다: ${flatten(e)}`] })), names = r.names || [], again = r.retake || []; seen = r.cannot.map((x) => `사진에서 본 것: ${x}`);
       // 고친 것이 있으면 고친 결과를 다시 본다. 보는 것은 세 번까지다
       looks++;
       if (names.length) { renamed.push(...names); note(`화면의 이름을 예시 이름으로 바꿨다: ${names.map((v) => `${v.from} → ${v.to}`).join(', ')}`); }
-      // 제품이 잠시 작업 중이면 기다렸다 다시 찍는다(두 번까지, 두 번째는 더 길게). 그래도 그대로면 사람에게 알린다
-      const pause = again.length > 0 && waited < 2 && looks < 3; if (!pause) seen.push(...again.map((x) => `사진에서 본 것: ${x.set} ${x.problem}`));
-      if (pause) { const s = [120, 300][waited++]; note(`제품이 잠시 작업 중이라 ${s}초 뒤 다시 찍는다: ${again.map((x) => x.set).join(', ')}`); await wait(s); }
+      // 제품이 잠시 작업 중이면 기다렸다 다시 찍는다(세 번까지, 점점 길게. 기다린 것은 검토 횟수로 치지 않는다). 그래도 그대로면 사람에게 알린다
+      const pause = again.length > 0 && waited < 3; if (!pause) seen.push(...again.map((x) => `사진에서 본 것: ${x.set} ${x.problem}`));
+      if (pause) { const s = [120, 300, 600][waited++]; looks--; note(`제품이 잠시 작업 중이라 ${s}초 뒤 다시 찍는다: ${again.map((x) => x.set).join(', ')}`); await wait(s); }
       if (r.fixes.length || names.length || pause) { r.fixes.forEach((x) => note(`고침: ${x.set} ${x.problem}`)); sets = [...new Set([...r.fixes.map((x) => x.set), ...(r.nameSets || []), ...(pause ? again.map((x) => x.set) : [])])].sort(); stale = true; await must('draft'); continue; }
     }
     ok = true;
   }
-  left.push(...seen, ...(review?.todo || []), ...(review?.questions || []).map((q) => `정할 것: ${q.ask}`));
+  left.push(...unnamed, ...seen, ...(review?.todo || []), ...(review?.questions || []).map((q) => `정할 것: ${q.ask}`));
   if (ok) { note('6가지 환경에서 점검한다'); let r = await run('check');
     // 말풍선이나 점의 자리가 걸리면 그 단계만 다른 쪽에 놓고 다시 점검한다. 세 번까지 해 본다
     const avoid = new Set();

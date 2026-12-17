@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { auto } from './auto.mjs';
-import { fillPlan, initialRule, lookPlan, nameIssues, nameRule, personIssues, pickFocus, planIssues, testLines, fullNames, testImages, testNames, testPackages, until, writePlan } from './write.mjs';
+import { fillPlan, initialRule, lookPlan, nameIssues, nameRule, personIssues, pickFocus, planIssues, sweepNames, testLines, fullNames, testImages, testNames, testPackages, until, writePlan } from './write.mjs';
 
 const see = (...t) => t.map((text) => ({ text }));
 const scenes = {
@@ -79,7 +79,7 @@ test('중심 화면: 목록에 없는 이름은 다시 고르게 한다', async 
 const play = async (reviews, look = { fixes: [], cannot: [] }, opt = {}) => {
   const dir = make({ '.work/review/review.json': {}, 'plan.json': opt.plan || { flows: [] } }), calls = [], waits = [], ok = { fixed: [], todo: [], questions: [], recapture: [], chapters: [] };
   const run = async (t, ...a) => { calls.push([t, ...a].join(' ')); if (t === 'review') writeFileSync(join(dir, '.work/review/review.json'), JSON.stringify({ ...ok, ...(reviews.shift() || {}) })); return { code: opt.fail === t ? 1 : 0, text: '✘ 문제 1' }; };
-  const ai = { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: ['a'] }), fillPlan: async () => { calls.push('FILL'); }, lookPlan: async () => { calls.push('LOOK'); if (opt.lookFail) throw new Error('3번 써도'); return Array.isArray(look) ? look.shift() : look; } };
+  const ai = { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: ['a'] }), fillPlan: async () => { calls.push('FILL'); }, lookPlan: async () => { calls.push('LOOK'); if (opt.lookFail) throw new Error('3번 써도'); return Array.isArray(look) ? look.shift() : look; }, sweepNames: async () => { const s = opt.sweep?.shift(); if (s === 'fail') throw new Error('3번 써도'); return { names: [], nameSets: [], left: [], ...s }; } };
   return { r: await auto(dir, { run, ai, log: () => {}, wait: async (s) => { waits.push(s); } }), calls, dir, waits };
 };
 
@@ -176,7 +176,7 @@ test('한 번에: 가릴 것 때문에 다시 찍은 것은 실패로 세지 않
   assert.ok(r.ok); assert.equal(json(dir, 'plan.json').flows[0].chapters.length, 2);   // 핵심 챕터를 섣불리 빼지 않는다
 });
 test('시험용 이름: 난수가 붙은 패키지와 시험 표시가 든 한 줄', () => {
-  assert.deepEqual(testPackages('pkg:npm/acme-qc-0272ee3e-1bf77df64bb1@1.0.0 test-exclude@6.0.0 @babel/preset-env@8.0.7 commons-collections@3.2.1'), ['acme-qc-0272ee3e-1bf77df64bb1']);
+  assert.deepEqual(testPackages('pkg:npm/acme-qc-0272ee3e-1bf77df64bb1@1.0.0 test-exclude@6.0.0 @babel/preset-env@8.0.7 commons-collections@3.2.1'), ['acme-qc-0272ee3e-1bf77df64bb1', 'test-exclude']);
   assert.deepEqual(testLines('Acme QC 0272ee3e · npm test only\ndefault-block-critical\n정책 위반 413건\nsha256 a8560b36e8b8\nOSV 취약점 확인'), ['Acme QC 0272ee3e · npm test only']);
   assert.equal(nameIssues([{ from: 'Acme QC 1', to: '외부 패키지 차단' }], ['Acme QC 1'], '').join(), ''); assert.match(nameIssues([{ from: 'Acme QC 1', to: 'Acme QC' }], ['Acme QC 1'], '').join(), /시험 표시/);
 });
@@ -184,13 +184,13 @@ test('한 번에: 점검에 걸린 말풍선은 다른 쪽에 놓고 다시 점�
   const dir = make({ '.work/review/review.json': {}, 'plan.json': { flows: [] } }), calls = []; let n = 0;
   const sc = json(dir, 'showcase.json'); writeFileSync(join(dir, 'showcase.json'), JSON.stringify({ ...sc, flows: [{ id: 'main', chapters: [{ set: 'main-1', steps: [{ shot: 'a', dir: 'right' }, { shot: 'a', dir: 'bottom' }] }] }] }));
   const run = async (t, ...a) => { calls.push([t, ...a].join(' ')); if (t === 'review') writeFileSync(join(dir, '.work/review/review.json'), JSON.stringify({ fixed: [], todo: [], questions: [], recapture: [], chapters: [] })); return t === 'check' && !n++ ? { code: 1, text: '✘ 크롬\n    · main/c0-2 핀이 그 요소의 글자를 가림\n' } : { code: 0, text: '' }; };
-  const r = await auto(dir, { run, log: () => {}, wait: async () => {}, ai: { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: [] }), fillPlan: async () => {}, lookPlan: async () => ({ fixes: [], cannot: [] }) } });
+  const r = await auto(dir, { run, log: () => {}, wait: async () => {}, ai: { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: [] }), fillPlan: async () => {}, lookPlan: async () => ({ fixes: [], cannot: [] }), sweepNames: async () => ({ names: [], nameSets: [], left: [] }) } });
   assert.ok(r.ok); assert.deepEqual(calls.slice(-5), ['check', 'draft --place --avoid=main-1:2:bottom', 'build', 'check', 'shots main']);
 });
-test('한 번에: 제품이 잠시 작업 중이면 두 번까지 기다렸다 다시 찍고, 그래도 그대로면 알린다', async () => {
+test('한 번에: 제품이 잠시 작업 중이면 세 번까지 기다렸다 다시 찍고, 그래도 그대로면 알린다', async () => {
   const busy = { fixes: [], cannot: [], retake: [{ set: 'main-1', problem: '동기화 대기 띠' }] }, good = { fixes: [], cannot: [] };
   const a = await play([], [busy, good]); assert.ok(a.r.ok && a.calls.includes('capture main-1')); assert.deepEqual(a.waits, [120]);
-  const b = await play([], [busy, busy, busy]); assert.ok(!b.r.ok && /동기화 대기 띠/.test(b.r.left[0])); assert.deepEqual(b.waits, [120, 300]);
+  const b = await play([], [busy, busy, busy, busy]); assert.ok(!b.r.ok && /동기화 대기 띠/.test(b.r.left[0])); assert.deepEqual(b.waits, [120, 300, 600]);
 });
 test('시험용 이름: 후보에 없어도 화면에 그대로 있으면 받고, 누를 곳에 쓰이면 받지 않는다', () => {
   const ask = (from, used = '') => nameIssues([{ from, to: 'web-image' }], [], 'library/native-2590 gs-eicar-rust@1.0.0', used).join();
@@ -211,4 +211,17 @@ test('묶음/이름 꼴의 시험용 이미지 이름도 후보다', () => {
 });
 test('한 번에: 사진 검토가 실패해도 만든 것을 내놓고, 검토하지 못했다고 알린다', async () => {
   const { r, calls } = await play([], undefined, { lookFail: true }); assert.ok(calls.includes('check')); assert.ok(!r.ok && /검토를 마치지 못했다/.test(r.left[0]));
+});
+test('한 번에: 다시 찍은 화면에 새 시험용 이름이 들어와도, 더 나오지 않을 때까지 정리한다', async () => {
+  const name = (n) => ({ names: [{ from: n, to: 'x' }], nameSets: ['main-1'] });
+  const a = await play([], undefined, { sweep: [name('qa-1-a'), name('qa-2-b')] }); assert.ok(a.r.ok); assert.equal(a.calls.filter((c) => c === 'capture main-1').length, 2); assert.equal(a.r.renamed.length, 2);
+  const b = await play([], undefined, { sweep: Array(9).fill(0).map((_, i) => name(`qa-${i}-a`)) }); assert.ok(!b.r.ok && /끝까지 확인하지 못했다/.test(b.r.left[0]));
+  assert.match((await play([], undefined, { sweep: [{ left: ['qa-1-a'] }] })).r.left[0], /남았다: qa-1-a/); assert.match((await play([], undefined, { sweep: ['fail'] })).r.left[0], /정리를 마치지 못했다/);
+});
+test('시험용 이름 정리: 후보를 빠짐없이 정하게 하고, 정한 것은 다시 묻지 않는다', async () => {
+  const dir = make({ '.work/scenes/scenes.json': scenes, 'plan.json': { flows: [{ id: 'main', chapters: [{ name: 'a', steps: [] }] }] } });
+  mkdirSync(join(dir, '.work/text/main-1'), { recursive: true }); writeFileSync(join(dir, '.work/text/main-1/01-start.txt'), 'qa-maven-1\ntest-exclude@6.0.0\nlibrary/alpine-staging · 태그');
+  let n = 0; const r = await sweepNames(dir, async () => (n++ ? { names: [{ from: 'qa-maven-1', to: 'maven-main' }, { from: 'alpine-staging', to: 'alpine-base' }], keep: ['test-exclude'] } : { names: [], keep: ['test-exclude'] }));
+  assert.equal(n, 2); assert.equal(r.names.length, 2); assert.deepEqual(r.left, []); assert.deepEqual(r.nameSets, ['main-1']);
+  writeFileSync(join(dir, '.work/text/main-1/01-start.txt'), 'maven-main\ntest-exclude@6.0.0'); assert.deepEqual((await sweepNames(dir, async () => { throw new Error('묻지 않아야 한다'); })).names, []);
 });
