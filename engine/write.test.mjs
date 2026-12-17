@@ -93,7 +93,7 @@ test('한 번에: 바뀐 챕터만 문구를 쓰고 그 세트만 다시 찍는�
 });
 test('한 번에: 사진에서 고친 챕터를 다시 찍고, 못 고친 것은 남은 것으로 알린다', async () => {
   const { r, calls } = await play([], { fixes: [{ set: 'main-1', problem: 'x' }], cannot: ['이름이 보인다'] });
-  assert.ok(calls.includes('capture main-1') && calls.filter((c) => c === 'LOOK').length === 1);
+  assert.ok(calls.includes('capture main-1') && calls.filter((c) => c === 'LOOK').length === 3);   // 고친 것이 있으면 다시 보되 세 번까지
   assert.ok(!r.ok && /이름이 보인다/.test(r.left[0]));
 });
 test('한 번에: 끝내 안 되면 성공이라고 하지 않는다', async () => {
@@ -124,7 +124,7 @@ test('시험용 이름: 표시가 붙은 것만 후보로 보고, 그 글자만 
   assert.equal('so0-maven so0-maven-proxy so0-maven'.replace(new RegExp(re, g), to), 'maven-main so0-maven-proxy maven-main');
   const pool = ['a1-x', 'b2-y'], bad = (names) => nameIssues(names, pool, '본문 npm-main').join();
   assert.equal(bad([{ from: 'a1-x', to: 'npm-release' }, { from: 'b2-y', to: 'npm-proxy' }]), '');
-  assert.match(bad([{ from: '홍길동', to: 'npm-release' }]), /후보에 없다/);
+  assert.match(bad([{ from: '홍길동', to: 'npm-release' }]), /후보에도 화면에도 없/);
   assert.match(bad([{ from: 'a1-x', to: 'npm-qa-20261126' }]), /시험 표시/);
   assert.match(bad([{ from: 'a1-x', to: 'npm-release' }, { from: 'b2-y', to: 'npm-release' }]), /겹친다/);
   assert.match(bad([{ from: 'a1-x', to: 'npm-main' }]), /겹친다/);
@@ -179,4 +179,20 @@ test('시험용 이름: 난수가 붙은 패키지와 시험 표시가 든 한 �
   assert.deepEqual(testPackages('pkg:npm/acme-qc-0272ee3e-1bf77df64bb1@1.0.0 test-exclude@6.0.0 @babel/preset-env@8.0.7 commons-collections@3.2.1'), ['acme-qc-0272ee3e-1bf77df64bb1']);
   assert.deepEqual(testLines('Acme QC 0272ee3e · npm test only\ndefault-block-critical\n정책 위반 413건\nsha256 a8560b36e8b8\nOSV 취약점 확인'), ['Acme QC 0272ee3e · npm test only']);
   assert.equal(nameIssues([{ from: 'Acme QC 1', to: '외부 패키지 차단' }], ['Acme QC 1'], '').join(), ''); assert.match(nameIssues([{ from: 'Acme QC 1', to: 'Acme QC' }], ['Acme QC 1'], '').join(), /시험 표시/);
+});
+test('한 번에: 점검에 걸린 말풍선은 다른 쪽에 놓고 다시 점검한다', async () => {
+  const dir = make({ '.work/review/review.json': {}, 'plan.json': { flows: [] } }), calls = []; let n = 0;
+  const sc = json(dir, 'showcase.json'); writeFileSync(join(dir, 'showcase.json'), JSON.stringify({ ...sc, flows: [{ id: 'main', chapters: [{ set: 'main-1', steps: [{ shot: 'a', dir: 'right' }, { shot: 'a', dir: 'bottom' }] }] }] }));
+  const run = async (t, ...a) => { calls.push([t, ...a].join(' ')); if (t === 'review') writeFileSync(join(dir, '.work/review/review.json'), JSON.stringify({ fixed: [], todo: [], questions: [], recapture: [], chapters: [] })); return t === 'check' && !n++ ? { code: 1, text: '✘ 크롬\n    · main/c0-2 핀이 그 요소의 글자를 가림\n' } : { code: 0, text: '' }; };
+  const r = await auto(dir, { run, log: () => {}, wait: async () => {}, ai: { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: [] }), fillPlan: async () => {}, lookPlan: async () => ({ fixes: [], cannot: [] }) } });
+  assert.ok(r.ok); assert.deepEqual(calls.slice(-5), ['check', 'draft --place --avoid=main-1:2:bottom', 'build', 'check', 'shots main']);
+});
+test('한 번에: 제품이 잠시 작업 중이면 한 번 기다렸다 다시 찍고, 그래도 그대로면 알린다', async () => {
+  const busy = { fixes: [], cannot: [], retake: [{ set: 'main-1', problem: '동기화 대기 띠' }] }, good = { fixes: [], cannot: [] };
+  const a = await play([], [busy, good]); assert.ok(a.r.ok && a.calls.includes('capture main-1')); assert.deepEqual(a.waits, [120]);
+  const b = await play([], [busy, busy]); assert.ok(!b.r.ok && /동기화 대기 띠/.test(b.r.left[0])); assert.deepEqual(b.waits, [120]);
+});
+test('시험용 이름: 후보에 없어도 화면에 그대로 있으면 받고, 누를 곳에 쓰이면 받지 않는다', () => {
+  const ask = (from, used = '') => nameIssues([{ from, to: 'web-image' }], [], 'library/native-2590 gs-eicar-rust@1.0.0', used).join();
+  assert.equal(ask('native-2590') + ask('gs-eicar-rust'), ''); assert.match(ask('eicar-rust'), /화면에도 없/); assert.match(ask('native-2590', 'text native-#'), /바꿀 수 없다/);
 });

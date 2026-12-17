@@ -27,7 +27,7 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
   }
   if (at <= 2) { note(`이야기를 고르고 문구를 쓴다`); note(`챕터: ${(await ai.writePlan(dirArg)).chapters.join(', ')}`); }
   await must('draft'); if (at <= 2) await must('theme', '--apply');
-  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = 0, fails = 0;
+  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = 0, fails = 0, waited = false;
   // 실패만 센다. 가릴 것을 더했거나 문구를 고쳐 다시 찍는 것은 실패가 아니다. 어떤 경우에도 열여섯 바퀴를 넘지 않는다
   for (let i = 1; i <= 16 && !ok; i++) {
     note(`찍는다${sets.length ? ` (${sets.join(', ')} 만)` : ''}`); await must('capture', ...sets);
@@ -54,20 +54,33 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
       continue;
     }
     await must('draft', '--place'); await must('build');   // 말풍선을 실제로 찍힌 자리에 맞춘다
-    if (looks < 2) {
+    if (looks < 3) {
       await must('shots', 'main'); stale = false; note('방문자 눈으로 사진을 본다');
-      const r = await ai.lookPlan(dirArg), names = r.names || []; seen = r.cannot.map((x) => `사진에서 본 것: ${x}`);
-      // 이름을 바꿨으면 바뀐 화면을 한 번 더 본다. 그 밖에는 한 번으로 끝낸다
-      looks = names.length && !looks ? 1 : 2;
+      const r = await ai.lookPlan(dirArg), names = r.names || [], again = r.retake || []; seen = r.cannot.map((x) => `사진에서 본 것: ${x}`);
+      // 고친 것이 있으면 고친 결과를 다시 본다. 보는 것은 세 번까지다
+      looks++;
       if (names.length) { renamed.push(...names); note(`화면의 이름을 예시 이름으로 바꿨다: ${names.map((v) => `${v.from} → ${v.to}`).join(', ')}`); }
-      if (r.fixes.length || names.length) { r.fixes.forEach((x) => note(`고침: ${x.set} ${x.problem}`)); sets = [...new Set([...r.fixes.map((x) => x.set), ...(r.nameSets || [])])].sort(); stale = true; await must('draft'); continue; }
+      // 제품이 잠시 작업 중이면 한 번만 기다렸다 다시 찍는다. 그래도 그대로면 사람에게 알린다
+      const pause = again.length > 0 && !waited && looks < 3; if (!pause) seen.push(...again.map((x) => `사진에서 본 것: ${x.set} ${x.problem}`));
+      if (pause) { waited = true; note(`제품이 잠시 작업 중이라 120초 뒤 다시 찍는다: ${again.map((x) => x.set).join(', ')}`); await wait(120); }
+      if (r.fixes.length || names.length || pause) { r.fixes.forEach((x) => note(`고침: ${x.set} ${x.problem}`)); sets = [...new Set([...r.fixes.map((x) => x.set), ...(r.nameSets || []), ...(pause ? again.map((x) => x.set) : [])])].sort(); stale = true; await must('draft'); continue; }
     }
     ok = true;
   }
   left.push(...seen, ...(review?.todo || []), ...(review?.questions || []).map((q) => `정할 것: ${q.ask}`));
-  // 남는 단계 사진이 마지막 결과와 같게 다시 찍는다
-  if (ok && stale) await must('shots', 'main');
-  if (ok) { note('6가지 환경에서 점검한다'); const r = await run('check'); if (r.code !== 0) { ok = false; left.push(`점검: ${r.text.split('\n').filter((l) => /✘|^문제/.test(l)).join(' ').slice(0, 300)}`); } }
+  if (ok) { note('6가지 환경에서 점검한다'); let r = await run('check');
+    // 말풍선이나 점의 자리가 걸리면 그 단계만 다른 쪽에 놓고 다시 점검한다. 세 번까지 해 본다
+    const avoid = new Set();
+    for (let k = 0; k < 3 && r.code !== 0; k++) {
+      const flows = JSON.parse(readFileSync(sc.file, 'utf8')).flows || [], size = avoid.size;
+      for (const [, id, c, n] of r.text.matchAll(/· ([\w-]+)\/c(\d+)-(\d+) (?:말풍선|핀)/g)) { const ch = flows.find((x) => x.id === id)?.chapters[c], s = ch?.steps[n - 1]; if (s?.dir) avoid.add(`${ch.set}:${n}:${s.dir}`); }
+      if (avoid.size === size) break;
+      note(`점검에 걸린 말풍선을 다른 쪽에 놓는다: ${[...avoid].slice(size).join(', ')}`); stale = true;
+      await must('draft', '--place', `--avoid=${[...avoid].join(',')}`); await must('build'); r = await run('check');
+    }
+    // 남는 단계 사진이 마지막 결과와 같게 다시 찍는다
+    if (stale) await must('shots', 'main');
+    if (r.code !== 0) { ok = false; left.push(`점검: ${r.text.split('\n').filter((l) => /✘|^문제/.test(l)).join(' ').slice(0, 300)}`); } }
   const result = { ok: ok && !left.length, seconds: Math.round((Date.now() - t0) / 1000), left: [...new Set(left)], renamed, history };
   writeFileSync(join(sc.work, 'auto.json'), JSON.stringify(result, null, 2));
   return result;
