@@ -165,6 +165,15 @@ const readPage = (mainSel) => {
 };
 
 // 그 화면에서 글자가 있는 자리들. 말풍선이 덜 가리는 쪽을 고를 때 쓴다
+// 목록이 계속 바뀌는 화면인가: 처음 본 글자(숫자는 뺀다)가 몇 분 뒤에 얼마나 남아 있는지 본다
+export const isLive = (before, after) => { const bare = (t) => t.replace(/[\d.,:]+/g, '#'), now = new Set(after.map(bare)), was = [...new Set(before.map(bare))]; return was.length >= 8 && was.filter((t) => now.has(t)).length / was.length < 0.7; };
+// 찍을 때까지 남아 있을 장면만 둔다. gone: 다시 열어 보니 누를 것이 없거나 사진 밖에 있는 장면, live: 목록이 계속 바뀌는 화면 이름.
+// 바뀌는 목록에서는 줄에 딸린 것(곧 사라진다)을 빼고 거르기·탭처럼 늘 있는 것만 둔다
+export const steadyOnly = (scenes, stories, gone, live) => {
+  const ok = (m) => !gone.has(m) && !(live.has(m.page) && m.inRow);
+  const keep = { scenes: scenes.filter(ok), stories: stories.filter((x) => ok(x.moves[0])) };
+  return keep.stories.length || keep.scenes.some((m) => m.score >= 3) ? keep : { scenes, stories };
+};
 const boxesOf = (st) => st.texts.map(({ box: b }) => [b.x, b.y, b.w, b.h].map((n) => Math.round(n * 1000) / 1000));
 export const looseName = (at) => (at.name && /\d/.test(at.name) ? { ...at, name: '^\\s*' + at.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\d+(?:(?:,|\\\.)\d+)*/g, '[\\d,.]+').replace(/\s+/g, '\\s+') + '\\s*$', exact: undefined, re: true } : null);
 // 이 화면에 지금 '없습니다' 같은 안내가 있는가. 없던 안내가 찍을 때 생기면 그 사이 데이터가 바뀐 것이다(draft 가 찍기 전 확인으로 넣는다)
@@ -283,7 +292,7 @@ export const findScenes = async (dirArg, opt = {}) => {
       };
       // 한 번 눌러 보고 앞뒤를 비교한다(지금 화면은 이미 before 상태다)
       const tryMove = async (p, before, m, label) => {
-        const s0 = { page: p.name, from: before.url, kind: m.kind, name: m.name, at: m.at, box: m.box, ...(m.text ? { text: m.text } : {}), row: m.row || '', rowTrouble: TROUBLE.test(m.row || '') };
+        const s0 = { page: p.name, from: before.url, kind: m.kind, name: m.name, at: m.at, box: m.box, ...(m.text ? { text: m.text } : {}), row: m.row || '', rowTrouble: TROUBLE.test(m.row || ''), inRow: !!m.row };
         let after = null;
         try { await doMove(m); if (new URL(page.url()).origin !== new URL(sc.base).origin) throw new Error('다른 사이트로 넘어갔다'); after = await snap(label); } catch (e) { s0.error = e.message.split('\n')[0]; }
         if (after) {
@@ -307,7 +316,8 @@ export const findScenes = async (dirArg, opt = {}) => {
         if (after) s0.changed = Math.round(s0.changed * 1000) / 1000;
         return { scene: s0, after };
       };
-      return { openPage, doMove, snap, points, choose, tryMove };
+      const inView = async (at) => { const b = await loc(page, at, {}, cfg).first().boundingBox({ timeout: 1500 }).catch(() => null), v = cfg.browser.viewport; if (!b) return false; const x = (b.x + b.width / 2) / v.width, y = (b.y + b.height / 2) / v.height; return x > 0.01 && x < 0.99 && y > 0.03 && y < 0.97; };
+      return { openPage, doMove, snap, points, choose, tryMove, inView };
     };
 
     // ── 1. 화면마다 하나씩 눌러 본다
@@ -324,7 +334,7 @@ export const findScenes = async (dirArg, opt = {}) => {
     await share(todo, async (h, p) => {
       if (late()) { notes.push(`시간(${max.minutes}분)이 다 되어 '${p.name}' 은 눌러 보지 못했다`); return; }
       let moves, best = null;
-      try { await h.openPage(p); const st = await h.snap(p.name); moves = await h.choose(st, max.clicks); starts.set(p.name, { page: p, shot: st.shot, look: await h.points(st.texts, 5), boxes: boxesOf(st), filled: filled(st) }); } catch (e) { notes.push(`'${p.name}' 을 열지 못했다: ${e.message.split('\n')[0]}`); return; }
+      try { await h.openPage(p); const st = await h.snap(p.name); moves = await h.choose(st, max.clicks); starts.set(p.name, { page: p, shot: st.shot, look: await h.points(st.texts, 5), boxes: boxesOf(st), filled: filled(st), words: st.texts.map((t) => t.text) }); } catch (e) { notes.push(`'${p.name}' 을 열지 못했다: ${e.message.split('\n')[0]}`); return; }
       for (const m of moves) {
         if (late()) break;
         try { await h.openPage(p); } catch { continue; }
@@ -380,6 +390,19 @@ export const findScenes = async (dirArg, opt = {}) => {
       }
       endsOf(x).forEach((e) => ends.add(e)); stories.push(x);
     }
+    // ── 3. 처음 본 뒤로 몇 분이 지났다. 화면을 다시 열어 그대로 있는 장면만 남긴다. 사라질 줄을 골라 주면 찍을 때 실패한다
+    const gone = new Set(), live = new Set();
+    const heads3 = [...scenes.filter((m) => m.score >= 3), ...stories.map((x) => x.moves[0])];
+    await share([...starts].filter(([n]) => heads3.some((m) => m.page === n)), async (h, [name, x]) => {
+      try {
+        await h.openPage(x.page); if (isLive(x.words, (await h.snap()).texts.map((t) => t.text))) live.add(name);
+        for (const m of heads3.filter((m) => m.page === name)) if (!(await h.inView(m.at))) gone.add(m);
+      } catch (e) { notes.push(`'${name}' 을 다시 열어 보지 못했다: ${e.message.split('\n')[0]}`); }
+    });
+    const steady = steadyOnly(scenes, stories, gone, live), lost = scenes.length - steady.scenes.length;
+    scenes.splice(0, scenes.length, ...steady.scenes); stories.splice(0, stories.length, ...steady.stories);
+    if (live.size) notes.push(`목록이 계속 바뀌는 화면: ${[...live].join(', ')}. 줄에 딸린 장면은 뺐다`);
+    if (lost) { notes.push(`몇 분 뒤 다시 보니 없거나 자리가 밀린 장면 ${lost}개를 뺐다`); say(`  다시 열어 확인: 흔들리는 장면 ${lost}개를 뺐다`); }
     stories.sort((a, b) => b.score - a.score).forEach((x, i) => { x.id = `s${i + 1}`; });
     if (late()) notes.push(`시간(${max.minutes}분)을 다 썼다. 더 보려면 minutes 를 늘린다`);
     scenes.sort((a, b) => b.score - a.score).forEach((m, i) => { m.id = `m${i + 1}`; });

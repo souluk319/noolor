@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { forbidRe } from './lib.mjs';
-import { looseName, pageValue, scoreScene, textValue, whyNot } from './scenes.mjs';
+import { isLive, looseName, pageValue, scoreScene, steadyOnly, textValue, whyNot } from './scenes.mjs';
 import { compile, eul, sideOf, wrap, pointAt } from './draft.mjs';
 
 const rules = { forbid: forbidRe({ readonly: {} }), production: false };
@@ -119,4 +119,14 @@ test('촘촘한 표에서는 점이 옆줄로 넘어가지 않는다', () => {
   assert.equal(pointAt('p', box, 'top')[3], -0.026);                                  // 옆에 아무것도 없으면 띄운다
   assert.ok(pointAt('p', box, 'top', [[0.6, 0.46, 0.35, 0.03]])[3] >= 0);              // 윗줄이 있으면 그 줄 안에 둔다
   assert.ok(pointAt('p', box, 'bottom', [[0.6, 0.54, 0.1, 0.03]])[3] <= 0);
+});
+
+test('몇 분 뒤에도 그대로 있을 장면만 남긴다', () => {
+  const head = ['스캔', '패키지', '저장소', '검사 결과', '전체 7,831'], rows = (k) => Array.from({ length: 8 }, (_, i) => `${k}-${'가나다라마바사아'[i]}`);
+  assert.ok(isLive([...head, ...rows('a')], [...head, ...rows('b')]));                      // 줄이 모두 바뀌었다
+  assert.ok(!isLive([...head, ...rows('a')], ['스캔', '패키지', '저장소', '검사 결과', '전체 7,912', ...rows('a')]));   // 건수만 바뀌었다
+  const a = { page: '스캔', score: 8, inRow: true }, b = { page: '스캔', score: 6, inRow: false }, c = { page: '방화벽', score: 7, inRow: true }, d = { page: '방화벽', score: 5, inRow: false };
+  const r = steadyOnly([a, b, c, d], [{ moves: [a] }, { moves: [c] }, { moves: [d] }], new Set([d]), new Set(['스캔']));
+  assert.deepEqual(r.scenes, [b, c]); assert.deepEqual(r.stories, [{ moves: [c] }]);
+  assert.equal(steadyOnly([a], [{ moves: [a] }], new Set([a]), new Set()).scenes.length, 1);   // 하나도 안 남으면 그대로 둔다
 });
