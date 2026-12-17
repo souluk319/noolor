@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { auto } from './auto.mjs';
-import { fillPlan, lookPlan, nameIssues, nameRule, pickFocus, planIssues, testNames, until, writePlan } from './write.mjs';
+import { fillPlan, lookPlan, nameIssues, nameRule, personIssues, pickFocus, planIssues, testNames, until, writePlan } from './write.mjs';
 
 const see = (...t) => t.map((text) => ({ text }));
 const scenes = {
@@ -140,4 +140,20 @@ test('한 번에: 시험용 이름을 바꾸면 다시 찍어 한 번 더 보고
   const { r, calls } = await play([], [{ fixes: [], cannot: ['시험용 이름이 보인다'], names: [{ from: 'qa-1-x', to: 'npm-main' }], nameSets: ['main-2'] }, { fixes: [], cannot: [], names: [] }]);
   assert.ok(r.ok && calls.includes('capture main-2') && calls.filter((c) => c === 'LOOK').length === 2);
   assert.deepEqual(r.renamed, [{ from: 'qa-1-x', to: 'npm-main' }]);
+});
+
+test('사람·계정 이름: 화면에 있는 글자만, 데모 꼴로만 바꾼다', () => {
+  const bad = (from, to) => personIssues([{ from, to }], '프로필 Hong-Admin\n@hong-id\n요청자 admin\nAcme\n홍길동님', '누를 곳 hong-press', 'Acme').join();
+  assert.equal(bad('Hong-Admin', 'Demo Admin') + bad('hong-id', 'demo-user') + bad('홍길동', '데모 사용자'), '');
+  assert.ok(!new RegExp(nameRule('이수', '')[0]).test('과정 이수하기'));   // 다른 낱말 속 글자는 바꾸지 않는다
+  assert.match(bad('없는이름', '데모 사용자'), /화면 글자에 없다/); assert.match(bad('admin', 'demo'), /이름이 아니다/); assert.match(bad('Acme', 'Demo'), /이름이 아니다/);
+  assert.match(bad('hong-id', '김철수'), /demo 나 데모로/); assert.match(bad('hong-press', 'demo-user'), /바꿀 수 없다/);
+});
+test('사진 검토: AI 가 놓친 로그인 계정 아이디도 바꾼다', async (t) => {
+  const dir = make({ '.work/shots/main/c0-1.png': 1 }); await writePlan(dir, async () => plan());
+  process.env.WRITE_TEST_ID = 'hong-id'; t.after(() => { delete process.env.WRITE_TEST_ID; });
+  writeFileSync(join(dir, 'showcase.json'), JSON.stringify({ product: { name: 'Acme', url: 'https://example.org' }, login: { userEnv: 'WRITE_TEST_ID', passEnv: 'X' }, sets: {}, flows: [] }));
+  mkdirSync(join(dir, '.work/text/main-1'), { recursive: true }); writeFileSync(join(dir, '.work/text/main-1/01-start.txt'), '@hong-id');
+  const r = await lookPlan(dir, async () => ({ fixes: [], cannot: [], names: [], people: [] }));
+  assert.deepEqual(r.names, [{ from: 'hong-id', to: 'demo-user' }]); assert.equal('@hong-id'.replace(new RegExp(json(dir, 'showcase.json').mask[0][0], 'g'), 'demo-user'), '@demo-user');
 });

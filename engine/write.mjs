@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadShowcase, say } from './lib.mjs';
+import { loadEnv, loadShowcase, say } from './lib.mjs';
 
 export const MODEL = process.env.NOOLOR_MODEL || 'claude-opus-5-5';
 const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
@@ -178,15 +178,26 @@ export const fillPlan = async (dir, ask = askClaude) => {
 
 // 다 만든 단계 사진을 보고 고친다. 바꾼 챕터 번호를 돌려준다
 // 시험하다 남긴 이름: 붙임표로 이은 이름 가운데 qa·poc·이슈 번호·날짜가 붙은 것만 후보로 본다. 공개 취약점 번호는 뺀다.
-// 사람·회사 이름은 여기서 다루지 않는다. 찍기가 막거나 사람에게 묻는다
 const LEFT = /(^|[-_.])(qa|poc|tests?|testing|tmp|temp|dummy|staging|stg|e2e|demo|audit)([-_.]|$)|(^|[-_.])(issue|jira|bug|qc|[a-z]{1,2})-?\d+[-_.]|[-_.]\d{6,8}([-_.]|$)/i;
 export const testNames = (text) => [...new Set([...text.matchAll(/(?<![\w@/.:-])[a-z][\w.]*(?:-[\w.]+)+(?![\w@/:-])/gi)].map((m) => m[0]))].filter((n) => LEFT.test(n) && !/^(cve|ghsa|sha\d*)-/i.test(n));
-export const nameRule = (from, to) => [`(?<![\\w-])${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g', to];
+export const nameRule = (from, to) => [`(?<![\\w가-힣-])${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-]|(?!님|씨)[가-힣])`, 'g', to];
 const shape = (s) => s.replace(/\\+d\+|\d+/g, '#').replace(/\\/g, '');
 export const nameIssues = (names, pool, text) => names.flatMap((v, i) => [
   ...(pool.includes(v.from) ? [] : [`names 의 from '${v.from}' 은(는) 후보에 없다. 후보를 그대로 적는다`]),
   ...(/^[a-z]+(-[a-z0-9]+)*$/.test(v.to) && v.to.length <= 30 && !LEFT.test(v.to) ? [] : [`names 의 to '${v.to}' 은(는) 소문자와 붙임표로 된 30자 안의 이름이어야 하고 시험 표시나 날짜가 없어야 한다`]),
   ...(names.some((x, k) => k < i && (x.to === v.to || x.from === v.from)) || new RegExp(nameRule(v.to, '')[0]).test(text) ? [`names 의 '${v.to}' 이(가) 겹친다. 이름마다 다른 예시 이름을 쓰고, 화면에 이미 있는 글자는 쓰지 않는다`] : []),
+]);
+
+// 사람·계정·고객사 이름: 화면에 있는 글자 그대로만 받고, 예시 이름은 '데모' 꼴만 받는다. 사람 이름을 지어내지 않는다.
+// 역할 이름(admin 등)은 이름이 아니고, 온 화면의 같은 낱말을 바꿔 버리므로 받지 않는다
+const ROLE = /^(admin|administrator|demo|user|guest|root|system|관리자|사용자|담당자|데모)$/i, DEMO = /^(demo|데모)([ -]?[a-z가-힣]+)*$/i;
+const has = (text, name) => new RegExp(nameRule(name, '')[0]).test(text);
+export const personIssues = (people, text, used, product = '') => people.flatMap((v, i) => [
+  ...(v.from.trim().length >= 2 && has(text, v.from) ? [] : [`people 의 from '${v.from}' 이(가) 화면 글자에 없다. 화면의 글자를 그대로 적는다`]),
+  ...(ROLE.test(v.from) || !/\p{L}/u.test(v.from) || v.from.toLowerCase() === product.toLowerCase() ? [`people 의 '${v.from}' 은(는) 사람이나 계정 이름이 아니다. 뺀다`] : []),
+  ...(used.includes(shape(v.from)) ? [`people 의 '${v.from}' 은(는) 누를 곳이나 문구에 쓰여 바꿀 수 없다. 빼고 cannot 에 적는다`] : []),
+  ...(DEMO.test(v.to) && v.to.length <= 24 ? [] : [`people 의 to '${v.to}' 은(는) 'Demo Admin', 'demo-user', '데모 고객사' 처럼 demo 나 데모로 시작해야 하고 숫자를 쓰지 않는다`]),
+  ...(people.some((x, k) => k < i && x.from === v.from) ? [`people 의 '${v.from}' 이(가) 두 번 있다`] : []),
 ]);
 
 export const lookPlan = async (dir, ask = askClaude) => {
@@ -199,14 +210,18 @@ export const lookPlan = async (dir, ask = askClaude) => {
   // 누를 곳을 찾는 데 쓰는 이름이나 문구에 나오는 이름은 바꾸면 찍기가 깨지거나 말이 어긋난다
   const used = shape(JSON.stringify([sc.cfg.sets, f])), made = (sc.cfg.mask || []).map((m) => m[2]);
   const pool = testNames(texts.join('\n')).filter((n) => !used.includes(shape(n)) && !made.includes(n)).slice(0, 60);
-  const r = await until(ask, { cwd, system: RULES, schema: obj({ fixes: arr(obj({ chapter: N, problem: S, chapterNow: obj(CHAPTER) })), cannot: arr(S), names: arr(obj({ from: S, to: S })) }), prompt: `${about(sc)}\n\n다 만든 데모의 단계 사진이다. 전부 열어 처음 온 방문자의 눈으로 본다. 말풍선의 말과 가리키는 곳이 어긋나거나, 앞뒤가 이어지지 않거나, 화면에 없는 말을 하거나, 무슨 뜻인지 모를 말이 있으면 그 챕터를 고친다. 괜찮으면 fixes 를 비운다. 취향만의 차이로 고치지 않는다.\n- chapter 는 0부터 센 번호다. chapterNow 에는 고친 챕터 전체를 적고 use 는 바꾸지 않는다\n- 문구로 고칠 수 없는 문제(화면이 비었다, 사람 이름이 보인다, 시험 환경 표시가 보인다)는 cannot 에 사진 이름과 함께 적는다
+  const r = await until(ask, { cwd, system: RULES, schema: obj({ fixes: arr(obj({ chapter: N, problem: S, chapterNow: obj(CHAPTER) })), cannot: arr(S), names: arr(obj({ from: S, to: S })), people: arr(obj({ from: S, to: S })) }), prompt: `${about(sc)}\n\n다 만든 데모의 단계 사진이다. 전부 열어 처음 온 방문자의 눈으로 본다. 말풍선의 말과 가리키는 곳이 어긋나거나, 앞뒤가 이어지지 않거나, 화면에 없는 말을 하거나, 무슨 뜻인지 모를 말이 있으면 그 챕터를 고친다. 괜찮으면 fixes 를 비운다. 취향만의 차이로 고치지 않는다.\n- chapter 는 0부터 센 번호다. chapterNow 에는 고친 챕터 전체를 적고 use 는 바꾸지 않는다\n- 문구로 고칠 수 없는 문제(화면이 비었다, 시험 환경 표시가 보인다)는 cannot 에 사진 이름과 함께 적는다
 ${pool.length ? `- 시험하다 남긴 이름은 names 로 바꾼다. 아래 후보 가운데 시험용으로 보이는 것을 모두 골라 실제 업무에서 쓸 법한 예시 이름(to)을 짝짓는다. 종류를 알 수 있는 말(npm, maven, proxy 등)은 살린다. 사람이나 회사 이름을 지어 넣지 않는다. 진짜 이름으로 보이면 두고, names 로 바꾼 것은 cannot 에 적지 않는다. 사진에는 뒤가 잘려 보일 수 있다. 후보: ${pool.join(', ')}` : '- names 는 비운다'}
+- 사람 이름, 로그인 계정과 다른 사용자의 계정 이름, 고객사 이름은 people 로 바꾼다. 프로필 칸, 요청자·담당자·작성자 열을 빠짐없이 본다. from 은 화면 글자 그대로, to 는 demo 나 데모로 시작하는 예시 이름이다(Demo Admin, demo-user, 데모 고객사). 서로 다른 사람은 다른 예시 이름을 쓴다. admin 같은 역할 이름, 이 제품의 이름, 공개된 패키지와 그 제작사 이름은 두고, people 로 바꾼 것은 cannot 에 적지 않는다
 - ${masked} 은(는) 일부러 바꿔 놓은 글자이니 문제가 아니다. 재생기의 버튼과 말풍선이 화면 한쪽을 덮는 것도 문제가 아니다\n\n사진과 문구:\n${have.map(([i, p, t]) => `- 챕터 ${i} · ${p} · "${flat(t)}"`).join('\n')}\n\n지금 챕터:\n${JSON.stringify(now)}\n\n고를 수 있는 글자:\n${now.map((c) => unitText(unitOf(scenes, c.use))).join('\n\n')}` },
-    (x) => [...nameIssues(x.names || [], pool, texts.join('\n')), ...x.fixes.flatMap((v) => (!now[v.chapter] ? [`chapter ${v.chapter} 은(는) 없다`] : v.chapterNow.use !== now[v.chapter].use ? [`챕터 ${v.chapter} 의 use 는 ${now[v.chapter].use} 로 둔다`] : chapterIssues(scenes, v.chapterNow, `챕터 ${v.chapter}`)))]);
+    (x) => [...nameIssues(x.names || [], pool, texts.join('\n')), ...personIssues(x.people || [], texts.join('\n'), used, sc.cfg.product.name), ...x.fixes.flatMap((v) => (!now[v.chapter] ? [`chapter ${v.chapter} 은(는) 없다`] : v.chapterNow.use !== now[v.chapter].use ? [`챕터 ${v.chapter} 의 use 는 ${now[v.chapter].use} 로 둔다`] : chapterIssues(scenes, v.chapterNow, `챕터 ${v.chapter}`)))]);
   const fixes = r.fixes.filter((v) => JSON.stringify(toChapter(scenes, v.chapterNow)) !== JSON.stringify(f.chapters[v.chapter]));
   for (const v of fixes) f.chapters[v.chapter] = toChapter(scenes, v.chapterNow);
   if (fixes.length) save(sc, file, plan);
-  const names = r.names || [];
+  const names = [...(r.people || []), ...(r.names || [])], all = texts.join('\n');
+  // 로그인 계정 아이디는 AI 가 놓쳐도 도구가 바꾼다. 바꿀 수 없으면 사람에게 알린다
+  const id = sc.cfg.login?.userEnv && (process.env[sc.cfg.login.userEnv] || loadEnv(sc.dir)[sc.cfg.login.userEnv]);
+  if (id && id.length > 2 && !id.includes('@') && !ROLE.test(id) && has(all, id) && !names.some((v) => v.from === id)) { if (used.includes(shape(id))) r.cannot.push('로그인 계정 아이디가 보이는데 누를 곳에 쓰여 바꾸지 못했다'); else names.push({ from: id, to: 'demo-user' }); }
   if (names.length) {
     const raw = read(sc.file); cpSync(sc.file, join(sc.work, `showcase-${stamp()}.json`));
     raw.mask = [...(raw.mask || []), ...names.map((v) => nameRule(v.from, v.to))]; writeFileSync(sc.file, JSON.stringify(raw, null, 2) + '\n');

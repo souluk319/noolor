@@ -54,7 +54,7 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
       const r = await ai.lookPlan(dirArg), names = r.names || []; seen = r.cannot.map((x) => `사진에서 본 것: ${x}`);
       // 이름을 바꿨으면 바뀐 화면을 한 번 더 본다. 그 밖에는 한 번으로 끝낸다
       looks = names.length && !looks ? 1 : 2;
-      if (names.length) { renamed.push(...names); note(`시험용 이름을 예시 이름으로 바꿨다: ${names.map((v) => `${v.from} → ${v.to}`).join(', ')}`); }
+      if (names.length) { renamed.push(...names); note(`화면의 이름을 예시 이름으로 바꿨다: ${names.map((v) => `${v.from} → ${v.to}`).join(', ')}`); }
       if (r.fixes.length || names.length) { r.fixes.forEach((x) => note(`고침: ${x.set} ${x.problem}`)); sets = [...new Set([...r.fixes.map((x) => x.set), ...(r.nameSets || [])])].sort(); stale = true; await must('draft'); rounds = Math.max(rounds, i + 1); continue; }
     }
     ok = true;
