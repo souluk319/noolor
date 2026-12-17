@@ -103,6 +103,7 @@ test('찍기 전에 화면이 비거나 실패했는지 확인한다', () => {
   const [before, after] = compile({ base: 'http://x.test' }, s, plan()).sets['main-1'].steps.filter((x) => x.do === 'check').map((x) => new RegExp(x.notText));
   assert.ok(after.test('조건에 맞는 권고가 없습니다') && after.test('저장소 정보 조회 실패'));
   assert.ok(after.test('결과 0건') && !after.test('페이지당 20건') && !after.test('plexus 오류 취약점 0건'));   // 표 한 칸의 0건은 빈 화면이 아니다
+  assert.ok(after.test('필터\n조건에 맞는 스캔 결과가 없습니다\n초기화') && !after.test('같은 입력을 다시 검사해도 누락된 정보가 새로 생기는 일은 없습니다. 원본 설정을 먼저 보완하세요.'));   // 설명 문장은 빈 화면이 아니다
   assert.ok(!before.test('처리할 것이 없습니다') && before.test('저장소 정보 조회 실패'));   // 처음부터 있던 안내는 문제가 아니다
 });
 

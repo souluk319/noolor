@@ -168,8 +168,9 @@ const readPage = (mainSel) => {
 const boxesOf = (st) => st.texts.map(({ box: b }) => [b.x, b.y, b.w, b.h].map((n) => Math.round(n * 1000) / 1000));
 export const looseName = (at) => (at.name && /\d/.test(at.name) ? { ...at, name: '^\\s*' + at.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\d+(?:(?:,|\\\.)\d+)*/g, '[\\d,.]+').replace(/\s+/g, '\\s+') + '\\s*$', exact: undefined, re: true } : null);
 // 이 화면에 지금 '없습니다' 같은 안내가 있는가. 없던 안내가 찍을 때 생기면 그 사이 데이터가 바뀐 것이다(draft 가 찍기 전 확인으로 넣는다)
-// '취약점 0건' 처럼 표의 한 칸에 적힌 값은 빈 화면이 아니다. 결과 전체가 없다는 말만 본다
-export const NOTHING = /없습니다|데이터가 없|결과 없음|no data|no results|nothing (here|found)|(총|전체|결과|목록) ?:? ?0건/i;
+// '취약점 0건' 처럼 표의 한 칸에 적힌 값은 빈 화면이 아니다. 결과 전체가 없다는 말만 본다.
+// '없습니다'도 설명 문장 안에 흔히 나온다. 따로 선 짧은 한 줄일 때만 빈 화면 안내로 본다
+export const NOTHING = /(?:^|\n)[^\n]{0,28}(?:없습니다|없어요)[.!]?[ \t]*(?=\r?\n|$)|데이터가 없|결과 없음|[Nn]o data|[Nn]o results|[Nn]othing (?:here|found)|(?:총|전체|결과|목록) ?:? ?0건/;
 const filled = (st) => !NOTHING.test(st.main);
 const keyOf = (u) => u.replace(/[?#].*$/, '').replace(/\/$/, '') || '/';
 
