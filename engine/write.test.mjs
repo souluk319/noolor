@@ -113,6 +113,7 @@ test('한 번에: 두 번 고쳐도 안 된 챕터도 빼고 다시 찍는다', 
   const { r, calls, dir } = await play([stop], undefined, { plan: { flows: [{ id: 'main', chapters: [{ name: '첫째' }, { name: '둘째' }] }] } });
   assert.ok(r.ok && calls.filter((c) => c === 'capture').length === 2);
   assert.deepEqual(json(dir, 'plan.json').flows[0].chapters.map((c) => c.name), ['둘째']);
+  assert.deepEqual(json(dir, '.work/review/state.json'), {});   // 실패 횟수를 물려주지 않는다
   // 하나뿐인 챕터는 빼지 않고 알린다
   assert.ok(!(await play([stop], undefined, { plan: { flows: [{ id: 'main', chapters: [{ name: '첫째' }] }] } })).r.ok);
 });

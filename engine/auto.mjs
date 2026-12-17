@@ -27,7 +27,7 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
   }
   if (at <= 2) { note(`이야기를 고르고 문구를 쓴다`); note(`챕터: ${(await ai.writePlan(dirArg)).chapters.join(', ')}`); }
   await must('draft'); if (at <= 2) await must('theme', '--apply');
-  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = false;
+  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = 0;
   for (let i = 1; i <= rounds && !ok; i++) {
     note(`찍는다${sets.length ? ` (${sets.join(', ')} 만)` : ''}`); await must('capture', ...sets);
     await must('review', '--apply'); review = JSON.parse(readFileSync(join(sc.work, 'review', 'review.json'), 'utf8'));
@@ -41,9 +41,11 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
       if (i === rounds || stuck.length) {
         // 끝내 안 되는 챕터는 빼고, 되는 챕터만으로 완성본을 낸다
         const bad = stuck.length ? stuck : review.chapters.filter((c) => sets.includes(c.set)), file = join(sc.dir, 'plan.json'), plan = JSON.parse(readFileSync(file, 'utf8')), f = plan.flows.find((x) => x.id === bad[0]?.flow);
-        if (dropped || !bad.length || !f || bad.length >= f.chapters.length) { left.push(`찍히지 않는 챕터가 남았다: ${bad.map((c) => c.name || c.set).join(', ') || sets.join(', ')}`); break; }
-        dropped = true; rounds = i + 2; sets = [];
-        cpSync(file, join(sc.work, 'plan-뺀챕터.json')); f.chapters = f.chapters.filter((_, k) => !bad.some((c) => c.index === k)); writeFileSync(file, JSON.stringify(plan, null, 2) + '\n');
+        if (dropped > 1 || !bad.length || !f || bad.length >= f.chapters.length) { left.push(`찍히지 않는 챕터가 남았다: ${bad.map((c) => c.name || c.set).join(', ') || sets.join(', ')}`); break; }
+        dropped++; rounds = i + 3; sets = [];
+        // 뒤 챕터의 번호가 당겨진다. 뺀 챕터의 실패 기록이 그 번호를 물려받은 챕터로 넘어가지 않게 비운다
+        writeFileSync(join(sc.work, 'review', 'state.json'), '{}');
+        cpSync(file, join(sc.work, `plan-뺀챕터${dropped || ''}.json`)); f.chapters = f.chapters.filter((_, k) => !bad.some((c) => c.index === k)); writeFileSync(file, JSON.stringify(plan, null, 2) + '\n');
         note(`여러 번 해도 찍히지 않는 챕터를 뺐다: ${bad.map((c) => c.name).join(', ')}`); await must('draft');
       }
       continue;
