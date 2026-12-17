@@ -4,6 +4,7 @@
 // 결과물은 지우지 않는다: examples/sample-showcase/, examples/sample-site/
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from './build.mjs';
@@ -11,7 +12,8 @@ import { createInterface } from 'node:readline';
 import { ROOT, findSensitive } from './lib.mjs';
 import { startServer } from './serve.mjs';
 
-const PORT = 4391;
+// 견본 제품은 빈 포트로 띄운다(여러 작업 폴더에서 동시에 돌려도 부딪히지 않게). 견본 파일에는 늘 같은 주소를 적어 두고 시험하는 동안만 바꾼다
+const SAMPLE_URL = 'http://localhost:4391';
 const dir = join(ROOT, 'examples', 'sample-showcase');
 const site = join(ROOT, 'examples', 'sample-site');
 const full = process.argv.includes('--full');
@@ -73,7 +75,8 @@ createInterface({ input: child.stdout }).on('line', (l) => { const m = JSON.pars
 const rpc = (method, params) => new Promise((done) => { const id = ++seq; waiting.set(id, done); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
 const tool = async (name, args = {}) => { const r = (await rpc('tools/call', { name: 'productshow_' + name, arguments: args })).result; return { text: r.content[0].text, isError: !!r.isError }; };
 
-const app = await startServer(join(ROOT, 'examples', 'sample-app'), PORT);
+const app = await startServer(join(ROOT, 'examples', 'sample-app'));
+const freePort = () => new Promise((done, fail) => { const s = createServer().once('error', fail).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 try {
   const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'selftest', version: '0' } });
   ok('MCP 서버가 응답한다', init.result?.serverInfo?.name === 'productshow');
@@ -91,13 +94,14 @@ try {
   const doc = await tool('doctor'); ok('준비 상태 확인', !doc.isError, doc.text.replace(/\n/g, ' · ').slice(0, 120));
 
   if (!existsSync(join(dir, 'showcase.json'))) {
-    const r = await tool('init', { dir, url: `http://localhost:${PORT}`, name: 'Parcel Desk', environment: 'demo', userEnv: 'PD_ID', passEnv: 'PD_PASS', audience: '배송 운영 담당자' });
+    const r = await tool('init', { dir, url: app.url, name: 'Parcel Desk', environment: 'demo', userEnv: 'PD_ID', passEnv: 'PD_PASS', audience: '배송 운영 담당자' });
     ok('쇼케이스 폴더를 만든다', !r.isError && existsSync(join(dir, 'showcase.json')));
-  } else ok('쇼케이스 폴더가 이미 있다(덮어쓰지 않는다)', (await tool('init', { dir, url: `http://localhost:${PORT}` })).isError);
+  } else ok('쇼케이스 폴더가 이미 있다(덮어쓰지 않는다)', (await tool('init', { dir, url: app.url })).isError);
   // 견본 제품의 로그인은 아무 값이나 받는다. 시험용 값이며 실제 계정이 아니다
   if (!existsSync(join(dir, '.env'))) writeFileSync(join(dir, '.env'), 'PD_ID=demo\nPD_PASS=demo-only\n');
   const cfg = JSON.parse(readFileSync(join(dir, 'showcase.json'), 'utf8'));
   Object.assign(cfg, { app: { ready: 'nav', main: 'main' }, login: { path: '/', userEnv: 'PD_ID', passEnv: 'PD_PASS', done: 'nav' }, mask: [['김민수', 'g', '데모 사용자']], sensitive: ['김민수'] });
+  cfg.product.url = app.url;
   if (!cfg.flows.length) Object.assign(cfg, PLAN);   // 이미 엮은 적이 있으면(에디터로 고친 것 포함) 그대로 둔다
   writeFileSync(join(dir, 'showcase.json'), JSON.stringify(cfg, null, 2) + '\n');
 
@@ -199,20 +203,21 @@ try {
   // 로그인 이어받기: 창을 띄우고, 사람 대신 시험이 그 창에 붙어 견본 제품(내 컴퓨터)에 로그인한다. 그 뒤 계정 설정이 없는 폴더가 받은 상태만으로 열리는지 본다
   {
     const sdir = join(ROOT, 'examples', 'sample-session');
-    if (!existsSync(join(sdir, 'showcase.json'))) await tool('init', { dir: sdir, url: `http://localhost:${PORT}`, name: 'Parcel Desk', environment: 'demo' });
+    if (!existsSync(join(sdir, 'showcase.json'))) await tool('init', { dir: sdir, url: app.url, name: 'Parcel Desk', environment: 'demo' });
     const scfg = JSON.parse(readFileSync(join(sdir, 'showcase.json'), 'utf8'));
-    Object.assign(scfg, { app: { ready: 'nav', main: 'main' } }); delete scfg.login;
+    Object.assign(scfg, { app: { ready: 'nav', main: 'main' } }); scfg.product.url = app.url; delete scfg.login;
     writeFileSync(join(sdir, 'showcase.json'), JSON.stringify(scfg, null, 2));
     const sfile = join(sdir, '.work', 'session.json');
     if (existsSync(sfile)) writeFileSync(sfile, '{"cookies":[],"origins":[]}');
     const before = await tool('explore', { dir: sdir });
     ok('로그인 이어받기 전: 계정 없이 열면 제품 화면이 뜨지 않는다', before.isError || /메뉴 0개|메뉴를 찾지 못했다/.test(before.text));
-    const proc = spawn(process.execPath, [join(ROOT, 'engine', 'session.mjs'), sdir, '--headless', '--debug-port=9377', '--wait=60'], { stdio: 'ignore' });
+    const debugPort = await freePort();
+    const proc = spawn(process.execPath, [join(ROOT, 'engine', 'session.mjs'), sdir, '--headless', `--debug-port=${debugPort}`, '--wait=60'], { stdio: 'ignore' });
     const exited = new Promise((r) => proc.on('exit', r));
     const { chromium } = await import('playwright');
-    let cdp; for (let i = 0; i < 40 && !cdp; i++) { cdp = await chromium.connectOverCDP('http://127.0.0.1:9377').catch(() => null); if (!cdp) await new Promise((r) => setTimeout(r, 500)); }
+    let cdp; for (let i = 0; i < 40 && !cdp; i++) { cdp = await chromium.connectOverCDP(`http://127.0.0.1:${debugPort}`).catch(() => null); if (!cdp) await new Promise((r) => setTimeout(r, 500)); }
     const env = Object.fromEntries(readFileSync(join(dir, '.env'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim()]));
-    let pg; for (let i = 0; i < 40 && !pg; i++) { pg = cdp.contexts().flatMap((c) => c.pages()).find((x) => x.url().includes(`localhost:${PORT}`)); if (!pg) await new Promise((r) => setTimeout(r, 300)); }
+    let pg; for (let i = 0; i < 40 && !pg; i++) { pg = cdp.contexts().flatMap((c) => c.pages()).find((x) => x.url().startsWith(app.url)); if (!pg) await new Promise((r) => setTimeout(r, 300)); }
     await pg.waitForSelector('input[type="password"]');
     await pg.fill('input[name="id"]', env.PD_ID); await pg.fill('input[type="password"]', env.PD_PASS); await pg.click('button[type="submit"]');
     const code = await exited; await cdp.close().catch(() => {});
@@ -221,7 +226,13 @@ try {
     ok('로그인 이어받기 뒤: 계정 설정 없이 받은 상태로 메뉴를 읽는다', !after.isError && /메뉴 [1-9]\d*개 발견/.test(after.text), after.text.split('\n')[0]);
   }
 } catch (e) { ok('시험 도중 멈춤', false, e.stack); }
-finally { app.server.close(); child.stdin.end(); }
+finally {
+  app.server.close(); child.stdin.end();
+  // 이번에 쓴 주소를 견본에 남기지 않는다(돌릴 때마다 파일이 달라지지 않게)
+  for (const f of [join(dir, 'showcase.json'), join(dir, 'assets', 'locks', 'meta.json')]) {
+    if (existsSync(f)) writeFileSync(f, readFileSync(f, 'utf8').replaceAll(app.url, SAMPLE_URL));
+  }
+}
 // 영상 부품: 로딩 구간 빼기와 누름 표시(각각 견본 앱을 따로 띄워 본다)
 {
   const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'clip-loading.test.mjs'), join(ROOT, 'engine', 'clip-cursor.test.mjs')], { encoding: 'utf8', cwd: ROOT });
