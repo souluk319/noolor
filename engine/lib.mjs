@@ -191,7 +191,14 @@ export const loc = (page, spec, vars = {}, cfg = DEFAULTS) => {
 export const makeReady = (page, cfg) => async (ms = 45000) => page.waitForFunction(({ sel, loading, text }) => {
   const m = sel ? document.querySelector(sel) : document.body;
   if (!m) return false;
-  if (m.querySelector(['[class*="skeleton"]', '[class*="animate-pulse"]', '[aria-busy="true"]', ...loading].join(','))) return false;
+  const marks = [...m.querySelectorAll(['[class*="skeleton"]', '[class*="animate-pulse"]', '[aria-busy="true"]', ...loading].join(','))];
+  if (marks.length) {
+    // 늘 떠 있는 작은 표시(몇 시간째 도는 동기화 막대)는 로딩이 아니다. 화면을 조금만 차지하고 본문 글자가 6초 동안 그대로면 다 뜬 것으로 본다
+    const area = marks.reduce((n, e) => { const r = e.getBoundingClientRect(); return n + Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)); }, 0) / (innerWidth * innerHeight);
+    const len = m.innerText.length, now = performance.now(), was = (window.__psSteady ??= { len, at: now });
+    if (was.len !== len) Object.assign(was, { len, at: now });
+    if (area > 0.05 || len < 120 || now - was.at < 6000) return false;
+  }
   if (text && new RegExp(text).test(m.innerText)) return false;
   const tb = m.querySelector('tbody');
   // 표가 있으면 칸이 여럿인 줄이 하나라도 있어야 다 뜬 것으로 본다(칸 하나짜리 줄은 '불러오는 중' 같은 안내다). 비었다는 안내가 있으면 그것도 다 뜬 것이다
