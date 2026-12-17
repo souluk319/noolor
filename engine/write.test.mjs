@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { auto } from './auto.mjs';
+import { fillPlan, lookPlan, pickFocus, planIssues, until, writePlan } from './write.mjs';
+
+const see = (...t) => t.map((text) => ({ text }));
+const scenes = {
+  at: 'A', pages: { 홈: { shot: '01.jpg', look: see('지연 중 3') } },
+  stories: [{ id: 's1', page: '홈', score: 12, shot: '01.jpg', look: see('지연 중 3'), moves: [{ name: '지연 중 3', kind: 'click', shot: '02.jpg', see: see('PD-1042 기다림') }, { name: 'PD-1042', kind: 'click', shot: '03.jpg', see: see('늦는 이유') }] }],
+  scenes: [{ id: 'm1', page: '홈', name: '주문 목록', kind: 'click', score: 8, shot: '04.jpg', see: see('주문') }],
+};
+const ch = (o = {}) => ({ use: 's1', name: '배송 지연', why: '늦는 주문을 먼저 압니다.', start: '늦는 주문 보기', closing: '이유를 찾았습니다', look: [{ point: 0, say: '늦은 주문이 있는지 봅니다.' }], moves: [{ say: "'지연 중'을 눌러 늦은 것만 남깁니다.", see: [{ point: 0, say: 'PD-1042 가 기다리고 있습니다.' }] }], ...o });
+const plan = (o = {}) => ({ audience: '운영 담당', pain: 'a', promise: 'b', tab: '배송', title: '늦는 배송을 먼저 압니다', subtitle: '늦는 주문을 직접 눌러 보세요.', chapters: [ch()], ...o });
+const make = (extra = {}) => {
+  const dir = mkdtempSync(join(tmpdir(), 'write-')), put = (p, v) => { mkdirSync(join(dir, p, '..'), { recursive: true }); writeFileSync(join(dir, p), JSON.stringify(v)); };
+  put('showcase.json', { product: { name: 'Acme', url: 'https://example.org' }, sets: {}, flows: [] }); put('.work/scenes/scenes.json', scenes);
+  for (const [k, v] of Object.entries(extra)) put(k, v);
+  return dir;
+};
+const json = (dir, f) => JSON.parse(readFileSync(join(dir, f), 'utf8'));
+
+test('기준: 숫자, 없는 버튼 이름, 꾸민 말, 없는 번호를 거른다', () => {
+  assert.deepEqual(planIssues(scenes, plan()), []);
+  const bad = (c) => planIssues(scenes, plan({ chapters: [c] })).join('\n');
+  assert.match(bad(ch({ look: [{ point: 0, say: '늦은 주문 3건을 봅니다.' }] })), /숫자 3/);
+  assert.match(bad(ch({ moves: [{ say: "'설정'을 누릅니다.", see: [{ point: 0, say: '봅니다.' }] }] })), /버튼에 적힌 글자가 아니다/);
+  assert.match(bad(ch({ why: '빠르게 처리합니다.' })), /쓰지 않기로 한 말/);
+  assert.match(bad(ch({ moves: [{ say: "'지연 중'을 누릅니다.", see: [{ point: 5, say: '봅니다.' }] }] })), /5번 글자가 없다/);
+  assert.match(bad(ch({ use: 's9' })), /없는 번호/);
+  assert.match(planIssues(scenes, plan({ chapters: [ch(), ch()] })).join('\n'), /두 번 쓰지 않는다/);
+});
+
+test('어긋나면 이유를 붙여 다시 묻고, 끝내 안 되면 멈춘다', async () => {
+  const asked = [], ask = async (r) => { asked.push(r.prompt); return asked.length; };
+  assert.equal(await until(ask, { prompt: 'P' }, (x) => (x < 2 ? ['짧다'] : [])), 2);
+  assert.ok(asked[0] === 'P' && /고칠 것[^]*짧다/.test(asked[1]));
+  await assert.rejects(until(ask, { prompt: 'P' }, () => ['늘 틀림']), /3번 써도/);
+});
+
+test('구성안: 답을 plan.json 꼴로 적고 어느 장면 찾기 것인지 남긴다', async () => {
+  const dir = make(); await writePlan(dir, async () => plan());
+  const p = json(dir, 'plan.json'), c = p.flows[0].chapters[0];
+  assert.equal(p.scenesAt, 'A'); assert.equal(c.story, 's1'); assert.deepEqual(c.steps.map((s) => s.look ?? `m${s.move}`), [0, 'm0']);
+});
+
+test('빈 챕터만 다시 쓴다', async () => {
+  const dir = make(); await writePlan(dir, async () => plan());
+  const p = json(dir, 'plan.json'); p.flows[0].chapters.push({ scene: 'm1', name: '홈', why: '', start: '보기', closing: '', steps: [{ move: 0, say: '', see: [{ point: 0, say: '' }] }] }); writeFileSync(join(dir, 'plan.json'), JSON.stringify(p));
+  let n = 0; await fillPlan(dir, async () => { n++; return ch({ use: 'm1', look: [], moves: [{ say: "'주문 목록'을 엽니다.", see: [{ point: 0, say: '주문을 봅니다.' }] }] }); });
+  const q = json(dir, 'plan.json').flows[0].chapters;
+  assert.equal(n, 1); assert.equal(q[0].why, p.flows[0].chapters[0].why); assert.equal(q[1].steps[0].say, "'주문 목록'을 엽니다.");
+});
+
+test('사진 검토: 단계 사진 이름을 맞춰 주고 고친 챕터만 바꾼다', async () => {
+  const dir = make({ '.work/shots/main/c0-1.png': 1, '.work/shots/main/c0-2.png': 1, '.work/shots/main/c0-4.png': 1 }); await writePlan(dir, async () => plan());
+  let prompt; const same = await lookPlan(dir, async (r) => { prompt = r.prompt; return { fixes: [{ chapter: 0, problem: 'x', chapterNow: ch() }], cannot: ['c0-1.png 이름이 보인다'] }; });
+  for (const p of ['c0-1.png', 'c0-2.png', 'c0-4.png']) assert.ok(prompt.includes(p));
+  assert.equal(same.fixes.length, 0); assert.equal(same.cannot.length, 1);   // 달라진 것이 없으면 고친 것으로 세지 않는다
+  const r = await lookPlan(dir, async () => ({ fixes: [{ chapter: 0, problem: '어긋남', chapterNow: ch({ why: '늦는 이유를 압니다.' }) }], cannot: [] }));
+  assert.equal(r.fixes[0].set, 'main-1'); assert.equal(json(dir, 'plan.json').flows[0].chapters[0].why, '늦는 이유를 압니다.');
+});
+
+test('중심 화면: 목록에 없는 이름은 다시 고르게 한다', async () => {
+  const dir = make({ '.work/explore/pages.json': { pages: ['가', '나', '다', '라', '마', '바'].map((name) => ({ name, shot: `${name}.jpg` })) } });
+  let n = 0; assert.deepEqual(await pickFocus(dir, async () => ({ product: 'p', focus: n++ ? ['가', '나', '다'] : ['가', '나', '하'] })), ['가', '나', '다']);
+});
+
+// 도구를 흉내 내 순서만 본다
+const play = async (reviews, look = { fixes: [], cannot: [] }, opt = {}) => {
+  const dir = make({ '.work/review/review.json': {} }), calls = [], ok = { fixed: [], todo: [], questions: [], recapture: [], chapters: [] };
+  const run = async (t, ...a) => { calls.push([t, ...a].join(' ')); if (t === 'review') writeFileSync(join(dir, '.work/review/review.json'), JSON.stringify({ ...ok, ...(reviews.shift() || {}) })); return { code: opt.fail === t ? 1 : 0, text: '✘ 문제 1' }; };
+  const ai = { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: ['a'] }), fillPlan: async () => { calls.push('FILL'); }, lookPlan: async () => { calls.push('LOOK'); return look; } };
+  return { r: await auto(dir, { run, ai, log: () => {} }), calls };
+};
+
+test('한 번에: 문제가 없으면 한 바퀴로 끝난다', async () => {
+  const { r, calls } = await play([]);
+  assert.deepEqual(calls, ['explore', 'scenes --focus=가', 'draft', 'theme --apply', 'capture', 'review --apply', 'build', 'shots main', 'LOOK', 'check']); assert.ok(r.ok);
+});
+test('한 번에: 바뀐 챕터만 문구를 쓰고 그 세트만 다시 찍는다', async () => {
+  const { r, calls } = await play([{ recapture: ['main-2'], chapters: [{ refill: true }] }]);
+  assert.ok(r.ok && calls.includes('FILL') && calls.includes('capture main-2'));
+});
+test('한 번에: 사진에서 고친 챕터를 다시 찍고, 못 고친 것은 남은 것으로 알린다', async () => {
+  const { r, calls } = await play([], { fixes: [{ set: 'main-1', problem: 'x' }], cannot: ['이름이 보인다'] });
+  assert.ok(calls.includes('capture main-1') && calls.filter((c) => c === 'LOOK').length === 1);
+  assert.ok(!r.ok && /이름이 보인다/.test(r.left[0]));
+});
+test('한 번에: 끝내 안 되면 성공이라고 하지 않는다', async () => {
+  const again = { recapture: ['main-1'], todo: ['로딩'], chapters: [] }, { r, calls } = await play([again, again, again]);
+  assert.ok(!r.ok && r.left.length && !calls.includes('check'));
+  assert.ok(!(await play([], undefined, { fail: 'check' })).r.ok);
+  await assert.rejects(play([], undefined, { fail: 'capture' }), /capture 에서 멈췄다/);
+});

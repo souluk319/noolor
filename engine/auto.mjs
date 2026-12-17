@@ -1,0 +1,64 @@
+// 한 번에 만들기: 둘러보기부터 검토까지 이어서 돈다. 사람은 주소와 계정만 준비한다.
+// 실행: node engine/auto.mjs <쇼케이스 폴더> [--from=explore|scenes|write|capture] [--focus=화면,…] [--rounds=3]
+// 결과: 재생 파일과 <작업 폴더>/auto.json   끝 번호: 0 남은 것 없음 · 2 사람이 볼 것이 남음 · 1 실패
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadShowcase, say } from './lib.mjs';
+import { fillPlan, lookPlan, pickFocus, writePlan } from './write.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url)), STEPS = ['explore', 'scenes', 'write', 'capture'];
+const runTool = (dir) => (tool, ...args) => new Promise((done) => {
+  const c = spawn(process.execPath, [join(HERE, `${tool}.mjs`), dir, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let text = ''; for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { text += d; }); c.on('close', (code) => done({ code, text }));
+});
+
+// run·ai 를 바꿔 끼워 순서만 시험할 수 있다
+export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 3, run = runTool(dirArg), ai = { pickFocus, writePlan, fillPlan, lookPlan }, log = say } = {}) => {
+  const sc = loadShowcase(dirArg), at = STEPS.indexOf(from), t0 = Date.now(), left = [], history = [];
+  if (at < 0) throw new Error(`from 은 ${STEPS.join(', ')} 가운데 하나다`);
+  const note = (t) => { history.push(t); log(`[${Math.round((Date.now() - t0) / 1000)}초] ${t}`); };
+  const must = async (tool, ...a) => { const r = await run(tool, ...a); if (r.code !== 0 && r.code !== 2) throw new Error(`${tool} 에서 멈췄다: ${r.text.trim().split('\n').slice(-4).join(' ').slice(0, 400)}`); return r; };
+  if (at <= 0) { note('제품을 둘러본다'); await must('explore'); }
+  if (at <= 1) {
+    const f = focus?.length ? focus : await ai.pickFocus(dirArg); note(`중심 화면: ${f.join(', ')}. 장면을 찾는다`);
+    await must('scenes', `--focus=${f.join(',')}`);
+  }
+  if (at <= 2) { note(`이야기를 고르고 문구를 쓴다`); note(`챕터: ${(await ai.writePlan(dirArg)).chapters.join(', ')}`); }
+  await must('draft'); if (at <= 2) await must('theme', '--apply');
+  let sets = [], ok = false, review = null, looked = false;
+  for (let i = 1; i <= rounds && !ok; i++) {
+    note(`찍는다${sets.length ? ` (${sets.join(', ')} 만)` : ''}`); await must('capture', ...sets);
+    await must('review', '--apply'); review = JSON.parse(readFileSync(join(sc.work, 'review', 'review.json'), 'utf8'));
+    review.fixed.forEach((x) => note(`고침: ${x}`));
+    sets = review.recapture;
+    if (sets.length) {
+      if (review.chapters.some((c) => c.refill)) { note('바뀐 장면의 문구를 쓴다'); await ai.fillPlan(dirArg); await must('draft'); }
+      if (i === rounds) left.push(`다시 찍어야 할 세트가 남았다: ${sets.join(', ')}`);
+      continue;
+    }
+    await must('build');
+    if (!looked) {
+      looked = true; await must('shots', 'main'); note('방문자 눈으로 사진을 본다');
+      const r = await ai.lookPlan(dirArg); left.push(...r.cannot.map((x) => `사진에서 본 것: ${x}`));
+      if (r.fixes.length) { r.fixes.forEach((x) => note(`고침: ${x.set} ${x.problem}`)); sets = [...new Set(r.fixes.map((x) => x.set))]; await must('draft'); rounds = Math.max(rounds, i + 1); continue; }
+    }
+    ok = true;
+  }
+  left.push(...(review?.todo || []), ...(review?.questions || []).map((q) => `정할 것: ${q.ask}`));
+  if (ok) { note('6가지 환경에서 점검한다'); const r = await run('check'); if (r.code !== 0) { ok = false; left.push(`점검: ${r.text.split('\n').filter((l) => /✘|^문제/.test(l)).join(' ').slice(0, 300)}`); } }
+  const result = { ok: ok && !left.length, seconds: Math.round((Date.now() - t0) / 1000), left: [...new Set(left)], history };
+  writeFileSync(join(sc.work, 'auto.json'), JSON.stringify(result, null, 2));
+  return result;
+};
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2), opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+  try {
+    for (const t of ['scenes', 'draft', 'review']) if (!existsSync(join(HERE, `${t}.mjs`))) throw new Error(`engine/${t}.mjs 가 없다`);
+    const r = await auto(args.find((a) => !a.startsWith('--')), { from: opt('from'), focus: opt('focus')?.split(',').filter(Boolean), rounds: Number(opt('rounds')) || 3 });
+    r.left.forEach((x) => say('남은 것 · ' + x)); say(r.ok ? `끝: 남은 것 없음 (${r.seconds}초)` : `끝: 사람이 볼 것 ${r.left.length}건 (${r.seconds}초)`);
+    process.exitCode = r.ok ? 0 : 2;
+  } catch (e) { console.error('한 번에 만들기 실패:', e.message); process.exit(1); }
+}
