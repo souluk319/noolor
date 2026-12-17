@@ -24,12 +24,12 @@
 
 [Claude Code](#claude-code)와 [Codex](#codex) 중 사용하는 도구에 맞춰 플러그인을 설치하세요. ProductShow 스킬과 MCP 서버가 함께 등록됩니다.
 
-[Node.js](https://nodejs.org/) 20 이상과 npm, Git이 필요합니다. GitHub 계정에 비공개 저장소 `souluk319/productshow`의 읽기 권한이 있어야 합니다. 화면 전환을 영상으로 녹화하려면 [FFmpeg](https://ffmpeg.org/download.html)도 설치하세요.
+[Node.js](https://nodejs.org/) 20 이상과 npm, Git이 필요합니다. GitHub 계정에 비공개 저장소 `souluk319/noolor`의 읽기 권한이 있어야 합니다. 화면 전환을 영상으로 녹화하려면 [FFmpeg](https://ffmpeg.org/download.html)도 설치하세요.
 
 ### Claude Code
 
 ```sh
-claude plugin marketplace add souluk319/productshow
+claude plugin marketplace add souluk319/noolor
 claude plugin install productshow@cywell-tools
 ```
 
@@ -44,7 +44,7 @@ Claude Code를 다시 열고 `/productshow`를 입력하세요. 명령 목록에
 ### Codex
 
 ```sh
-codex plugin marketplace add souluk319/productshow
+codex plugin marketplace add souluk319/noolor
 codex plugin add productshow@cywell-tools
 ```
 
@@ -58,8 +58,8 @@ Codex를 다시 열고 새 대화에서 `productshow_doctor`를 실행하세요.
 플러그인을 설치했다면 이 단계는 건너뜁니다. 직접 개발하거나 특정 프로젝트에서만 사용하려면 아래 명령을 실행하세요.
 
 ```sh
-git clone https://github.com/souluk319/productshow.git
-cd productshow
+git clone https://github.com/souluk319/noolor.git
+cd noolor
 npm ci
 npx playwright install chromium firefox webkit
 node codex/install.mjs --project="../my-site"
@@ -114,8 +114,8 @@ node codex/install.mjs --project="../my-site"
 아래 명령은 터미널에서 실습 예제를 실행할 때만 필요합니다. 이미 저장소를 내려받았다면 이 단계는 건너뜁니다.
 
 ```sh
-git clone https://github.com/souluk319/productshow.git
-cd productshow
+git clone https://github.com/souluk319/noolor.git
+cd noolor
 npm ci
 ```
 
