@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { candidates, envMarks, maskRule, review, sayIssues } from './review.mjs';
+import { candidates, envMarks, hostRule, maskRule, review, sayIssues } from './review.mjs';
 
 const see = (t) => [{ text: t }];
 const scenes = () => ({
@@ -100,4 +100,12 @@ test('그때뿐일 수 있는 문제는 장면을 바꾸지 않고 다시 찍게
   assert.deepEqual(r.recapture, ['main-1']); assert.equal(r.fixed.length, 0);
   // 그대로 다시 찍어도 또 막히면 장면을 바꾼다
   assert.equal(review(dir, { apply: true }).fixed.length, 1); assert.equal(json(dir, 'plan.json').flows[0].chapters[0].scene, 'm3');
+});
+
+test('시험 서버 주소가 화면에 보이면 예시 주소로 바꾸고, 알려진 주소는 둔다', () => {
+  const [re, f, to] = hostRule('https://acme.staging.corp-x.co.kr/app', ['URL https://acme.staging.corp-x.co.kr:8443/a']);
+  assert.equal('https://acme.staging.corp-x.co.kr:8443/a'.replace(new RegExp(re, f), to), 'https://app.example.com/a');
+  assert.equal(hostRule('https://app.acme.com', ['https://app.acme.com']), null);
+  assert.equal(hostRule('https://acme.staging.co.kr', ['주소 없음']), null);
+  assert.equal(hostRule('https://contest.acme.com', ['contest.acme.com']), null);
 });

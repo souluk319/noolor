@@ -29,6 +29,12 @@ export const envMarks = (texts) => {
   }
   return { sure, maybe };
 };
+// 제품 자신의 주소가 시험·내부 주소인데 화면에 글자로 보이면 예시 주소로 바꾼다. 밖에 알려진 주소는 그대로 둔다
+export const hostRule = (base, texts) => {
+  let host; try { host = new URL(base).hostname; } catch { return null; }
+  const inner = /(^|[.-])(staging|stage|stg|dev|test|qa|uat|sandbox|internal|intra|local|corp|lan)\d*([.-]|$)|^\d+(\.\d+){3}$|^[^.]+$/i;
+  return host !== 'localhost' && inner.test(host) && texts.some((t) => t.toLowerCase().includes(host.toLowerCase())) ? [host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?::\\d+)?', 'gi', 'app.example.com'] : null;
+};
 export const maskRule = (word) => [`^\\s*${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'gi', 'DEMO'];
 
 // 문구가 화면과 맞는지 글자로 알 수 있는 것만 본다
@@ -101,12 +107,14 @@ export const review = (dirArg, { apply = false } = {}) => {
   // 시험 환경 표시
   const marks = texts.length ? envMarks(texts) : { sure: [], maybe: [] };
   for (const w of marks.maybe) questions.push({ ask: `모든 화면에 '${w}' 이(가) 있다. 시험 환경 표시라면 showcase.json 의 mask 에 ${JSON.stringify(maskRule(w))} 를 적는다` });
-  if (marks.sure.length && apply) {
+  const host = hostRule(sc.base || sc.cfg.product.url, texts), rules = [...marks.sure.map(maskRule), ...(host ? [host] : [])];
+  if (rules.length && apply) {
     const raw = readRaw(sc);
-    raw.mask = [...(raw.mask || []), ...marks.sure.map(maskRule).filter((r) => !(raw.mask || []).some((x) => x[0] === r[0]))];
+    raw.mask = [...(raw.mask || []), ...rules.filter((r) => !(raw.mask || []).some((x) => x[0] === r[0]))];
     mkdirSync(out, { recursive: true }); cpSync(sc.file, join(out, `showcase-${stamp()}.json`));
     saveShowcase(sc, raw);
-    fixed.push(`시험 환경 표시 ${marks.sure.join(', ')} 을(를) DEMO 로 바꿔 찍게 했다`);
+    if (marks.sure.length) fixed.push(`시험 환경 표시 ${marks.sure.join(', ')} 을(를) DEMO 로 바꿔 찍게 했다`);
+    if (host) fixed.push('화면에 보이는 시험 서버 주소를 app.example.com 으로 바꿔 찍게 했다');
     chapters.forEach((c) => recapture.add(c.set));
   }
 
@@ -139,6 +147,7 @@ export const review = (dirArg, { apply = false } = {}) => {
   if (apply) writeFileSync(stateFile, JSON.stringify(state, null, 2));
   const todo = chapters.flatMap((c) => [...(c.refill ? [`${c.id}: 바꾼 장면의 문구를 plan.json 에 채운다`] : c.issues.map((i) => `${c.id}: ${i}`)), ...(c.refill ? [] : c.steps.flatMap((s) => s.issues.map((i) => `${c.id} ${s.shot}: ${i}`)))]);
   if (marks.sure.length && !apply) todo.push(`시험 환경 표시가 보인다: ${marks.sure.join(', ')} (--apply 로 가린다)`);
+  if (host && !apply) todo.push('시험 서버 주소가 화면에 보인다 (--apply 로 가린다)');
   const notes = chapters.flatMap((c) => (c.refill ? [] : c.steps.flatMap((s) => s.notes.map((i) => `${c.id} ${s.shot}: ${i} (문구: ${s.say})`))));
   const result = { fixed, todo, notes, questions, recapture: [...recapture], chapters };
   writeFileSync(join(out, 'review.json'), JSON.stringify(result, null, 2));
