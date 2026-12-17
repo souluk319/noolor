@@ -102,6 +102,12 @@ test('찍기 전에 화면이 비거나 실패했는지 확인한다', () => {
   const s = structuredClone(scenes); s.stories[0].filled = false; s.stories[0].moves[0].filled = true;
   const [before, after] = compile({ base: 'http://x.test' }, s, plan()).sets['main-1'].steps.filter((x) => x.do === 'check').map((x) => new RegExp(x.notText));
   assert.ok(after.test('조건에 맞는 권고가 없습니다') && after.test('저장소 정보 조회 실패'));
-  assert.ok(after.test('결과 0건') && !after.test('페이지당 20건'));
+  assert.ok(after.test('결과 0건') && !after.test('페이지당 20건') && !after.test('plexus 오류 취약점 0건'));   // 표 한 칸의 0건은 빈 화면이 아니다
   assert.ok(!before.test('처리할 것이 없습니다') && before.test('저장소 정보 조회 실패'));   // 처음부터 있던 안내는 문제가 아니다
+});
+
+test('장면을 다시 찾은 뒤에는 예전 번호로 만들지 않는다', () => {
+  const s = { ...structuredClone(scenes), at: 'B' };
+  assert.ok(compile({ base: 'http://x.test' }, s, { ...plan(), scenesAt: 'A' }).errors.some((e) => /다시 찾았다/.test(e)));
+  assert.equal(compile({ base: 'http://x.test' }, s, { ...plan(), scenesAt: 'B' }).errors.length, 0);
 });

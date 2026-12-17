@@ -7,7 +7,7 @@ import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadShowcase, readRaw, saveShowcase, say } from './lib.mjs';
-import { BROKEN, EMPTY, menuButton } from './scenes.mjs';
+import { BROKEN, NOTHING, menuButton } from './scenes.mjs';
 
 const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const hash = (o) => createHash('sha256').update(JSON.stringify(o)).digest('hex');
@@ -63,6 +63,7 @@ const shortName = (n) => { const head = n.split(/\s+\d/)[0].trim(); return [...(
 
 export const skeleton = (sc, scenes, count = 3) => ({
   _읽기: '문구(say, title, why …)를 채우고 draft 를 다시 부른다. 이야기를 빼거나 순서를 바꾸거나, look·see 의 번호를 scenes.json 의 다른 글자로 바꾸거나, story 대신 "scene": "m3" 처럼 장면 하나만 써도 된다. _ 로 시작하는 줄은 참고용이다',
+  scenesAt: scenes.at,
   audience: /확인 필요/.test(sc.cfg.product.audience || '확인') ? '' : sc.cfg.product.audience, pain: '', promise: '',
   flows: [{
     id: 'main', tab: '', title: '', subtitle: '',
@@ -84,6 +85,8 @@ export const compile = (sc, scenes, plan) => {
   const need = (v, where) => { if (typeof v !== 'string' || !v.trim()) errors.push(`${where} 이(가) 비어 있다`); return String(v || ''); };
   const prefix = new URL(sc.base).pathname.replace(/\/$/, '');
   if (!plan.flows?.length) errors.push('flows 가 없다');
+  // 장면을 다시 찾으면 번호가 달라진다. 예전 번호로 엉뚱한 장면을 찍지 않게 한다
+  if (plan.scenesAt && scenes.at && plan.scenesAt !== scenes.at) errors.push(`구성안을 만든 뒤에 장면을 다시 찾았다. story·scene 과 look·see 번호를 새 scenes.json 에 맞추고 scenesAt 을 "${scenes.at}" 로 바꾼다`);
   for (const f of plan.flows || []) {
     if (!/^[a-z0-9_-]+$/i.test(f.id || '')) errors.push(`주제 id 는 영문·숫자·줄표만 쓴다: '${f.id}'`);
     const flow = { id: f.id, title: wrap(need(f.title, `${f.id} title`), 18), subtitle: need(f.subtitle, `${f.id} subtitle`), tab: f.tab || f.title, chapters: [] };
@@ -102,7 +105,7 @@ export const compile = (sc, scenes, plan) => {
         steps.push({ shot: sh.name, key, box: p.box, say: need(say, `${where} ${label} 문구`), zoom: p.box.w < 0.3 && p.box.h < 0.09 });
       };
       // 장면을 찾은 뒤로 데이터가 바뀌어 비거나 실패한 화면이면 찍기가 실패로 알린다
-      const shoot = (sh) => caps.push({ do: 'check', at: scenes.app?.main || 'body', notText: [BROKEN, ...(sh.filled ? [EMPTY] : [])].map((r) => r.source).join('|'), why: `'${c.name}' 의 ${sh.name} 화면이 장면을 찾을 때와 다르게 비었거나 불러오지 못했다. 다시 찍거나 다른 장면을 고른다` },
+      const shoot = (sh) => caps.push({ do: 'check', at: scenes.app?.main || 'body', notText: [BROKEN, ...(sh.filled ? [NOTHING] : [])].map((r) => r.source).join('|'), why: `'${c.name}' 의 ${sh.name} 화면이 장면을 찾을 때와 다르게 비었거나 불러오지 못했다. 다시 찍거나 다른 장면을 고른다` },
         { do: 'shot', name: sh.name, targets: sh.targets });
       let k = 0;
       for (const st of c.steps || []) {
