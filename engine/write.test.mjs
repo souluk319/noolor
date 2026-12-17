@@ -226,3 +226,9 @@ test('시험용 이름 정리: 후보를 빠짐없이 정하게 하고, 정한 �
   writeFileSync(join(dir, '.work/text/main-1/01-start.txt'), 'maven-main\ntest-exclude@6.0.0'); assert.deepEqual((await sweepNames(dir, async () => { throw new Error('묻지 않아야 한다'); })).names, []);
 });
 test('시험용 이름: 숫자 없이 qc, fixture 만 붙은 것도 후보다', () => { assert.deepEqual(testPackages('pkg:npm/acme-qc-fixture@1.0.1 web-fixture@2.0.0 lodash-es@4.0.0'), ['acme-qc-fixture', 'web-fixture']); });
+test('한 번에: 제품 서버가 잠깐 응답하지 않으면 기다렸다 다시 한다', async () => {
+  const dir = make({ '.work/review/review.json': {}, 'plan.json': { flows: [] } }), waits = []; let n = 0;
+  const run = async (tool) => { if (tool === 'review') writeFileSync(join(dir, '.work/review/review.json'), JSON.stringify({ fixed: [], todo: [], questions: [], recapture: [], chapters: [] })); return tool === 'capture' && !n++ ? { code: 1, text: 'page.goto: Timeout 30000ms exceeded.' } : { code: 0, text: '' }; };
+  const ai = { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: [] }), fillPlan: async () => {}, lookPlan: async () => ({ fixes: [], cannot: [] }), sweepNames: async () => ({ names: [], nameSets: [], left: [] }) };
+  assert.ok((await auto(dir, { run, ai, log: () => {}, wait: async (s) => { waits.push(s); } })).ok); assert.deepEqual(waits, [60]);
+});

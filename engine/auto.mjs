@@ -10,6 +10,7 @@ import { fillPlan, lookPlan, pickFocus, sweepNames, writePlan } from './write.mj
 
 const HERE = dirname(fileURLToPath(import.meta.url)), STEPS = ['explore', 'scenes', 'write', 'capture'];
 const flatten = (e) => e.message.split('\n').slice(0, 2).join(' ').slice(0, 200);
+const NET = /Timeout \d+ms exceeded|net::ERR_|ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up/;
 const runTool = (dir) => (tool, ...args) => new Promise((done) => {
   const c = spawn(process.execPath, [join(HERE, `${tool}.mjs`), dir, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
   let text = ''; for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { text += d; }); c.on('close', (code) => done({ code, text }));
@@ -20,7 +21,9 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
   const sc = loadShowcase(dirArg), at = STEPS.indexOf(from), t0 = Date.now(), left = [], history = [], renamed = [];
   if (at < 0) throw new Error(`from 은 ${STEPS.join(', ')} 가운데 하나다`);
   const note = (t) => { history.push(t); log(`[${Math.round((Date.now() - t0) / 1000)}초] ${t}`); };
-  const must = async (tool, ...a) => { const r = await run(tool, ...a); if (r.code !== 0 && r.code !== 2) throw new Error(`${tool} 에서 멈췄다: ${r.text.trim().split('\n').slice(-4).join(' ').slice(0, 400)}`); return r; };
+  // 제품 서버가 잠깐 응답하지 않으면(시간 초과, 연결 끊김) 기다렸다 두 번까지 다시 한다
+  const must = async (tool, ...a) => { let r = await run(tool, ...a);
+    for (let k = 0; k < 2 && r.code !== 0 && r.code !== 2 && NET.test(r.text); k++) { note(`제품 서버가 응답하지 않아 ${60 * (k + 1)}초 뒤 다시 한다`); await wait(60 * (k + 1)); r = await run(tool, ...a); } if (r.code !== 0 && r.code !== 2) throw new Error(`${tool} 에서 멈췄다: ${r.text.trim().split('\n').slice(-4).join(' ').slice(0, 400)}`); return r; };
   if (at <= 0) { note('제품을 둘러본다'); await must('explore'); }
   if (at <= 1) {
     const f = focus?.length ? focus : await ai.pickFocus(dirArg); note(`중심 화면: ${f.join(', ')}. 장면을 찾는다`);
