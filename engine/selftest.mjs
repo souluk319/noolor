@@ -241,6 +241,12 @@ finally {
   const m = r.stdout.match(/# pass (\d+)[\s\S]*?# fail (\d+)/) || r.stdout.match(/ℹ pass (\d+)[\s\S]*?ℹ fail (\d+)/);
   ok('영상 부품: 로딩 구간 빼기·누름 표시 시험', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
 }
+// 배치 × 설명 방식 × 제어기 자리: PC 와 모바일에서 모든 단계
+{
+  const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'player-design.test.mjs')], { encoding: 'utf8', cwd: ROOT });
+  const m = r.stdout.match(/# pass (\d+)[\s\S]*?# fail (\d+)/) || r.stdout.match(/ℹ pass (\d+)[\s\S]*?ℹ fail (\d+)/);
+  ok('재생기: 배치와 설명 방식 시험', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
+}
 const bad = results.filter((r) => !r.pass);
 console.log(`\n${results.length - bad.length}/${results.length} 통과${bad.length ? ' · 실패: ' + bad.map((r) => r.name).join(', ') : ''}`);
 console.log(`남긴 것: ${dir} · ${site}`);
