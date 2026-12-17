@@ -8,6 +8,8 @@
 흐름은 이렇다: 이슈·PR 검색 → 이슈 발행(문제 + 수정 계획 + 범위) → 맡았다고 표시 → 그 이슈 번호로 브랜치·폴더 → 이슈 범위 안에서만 작업 → 시험 → `dev` 로 PR → 합쳐지면 이슈 닫기.
 규칙마다 붙은 `[n]` 은 맨 아래 "근거" 의 번호다.
 
+이 저장소는 `souluk319/productshow` 에서 2026-12-17 에 옮겨 왔다. 옮기기 전 커밋과 이 글에 적힌 `#번호` 는 옛 저장소의 번호다. 옛 저장소의 이슈를 가리킬 때는 `souluk319/productshow#번호` 로 쓴다.
+
 ## 1. 이슈 먼저
 
 코드를 고치기 전에 이슈가 있어야 한다. 이슈는 "이 문제는 내가, 이 범위로, 이렇게 고친다"는 선언이다. 다른 에이전트는 이슈 목록만 보고 겹치는지 안다. [1][2]
@@ -98,8 +100,8 @@ git branch -r --list "origin/work/*"                  # 지금 진행 중인 작
 
 ```
 git fetch origin
-git worktree add ../productshow-<번호>-<주제> -b work/<번호>-<주제> origin/dev
-cd ../productshow-<번호>-<주제>
+git worktree add ../noolor-<번호>-<주제> -b work/<번호>-<주제> origin/dev
+cd ../noolor-<번호>-<주제>
 git push -u origin work/<번호>-<주제>       # 바로 올려서 진행 중임을 보인다
 npm install
 ```

@@ -1,9 +1,9 @@
 # Codex에 ProductShow 설치하기
 
-GitHub 계정에 `souluk319/productshow` 저장소 읽기 권한이 있어야 합니다. 터미널에서 Codex CLI, Git, Node.js 20 이상과 npm을 쓸 수 있는지 확인하세요. 화면 전환을 영상으로 녹화하려면 FFmpeg도 필요합니다.
+GitHub 계정에 `souluk319/noolor` 저장소 읽기 권한이 있어야 합니다. 터미널에서 Codex CLI, Git, Node.js 20 이상과 npm을 쓸 수 있는지 확인하세요. 화면 전환을 영상으로 녹화하려면 FFmpeg도 필요합니다.
 
 ```sh
-codex plugin marketplace add souluk319/productshow
+codex plugin marketplace add souluk319/noolor
 codex plugin add productshow@cywell-tools
 ```
 
@@ -24,8 +24,8 @@ Codex를 다시 열고 새 대화에서 `$productshow`를 입력하세요. 스�
 저장소를 직접 수정하거나 특정 프로젝트에서만 사용하는 경우에 선택합니다. 위의 플러그인 설치를 마쳤다면 이 단계는 건너뛰세요.
 
 ```sh
-git clone https://github.com/souluk319/productshow.git
-cd productshow
+git clone https://github.com/souluk319/noolor.git
+cd noolor
 npm ci
 npx playwright install chromium firefox webkit
 node codex/install.mjs --user
