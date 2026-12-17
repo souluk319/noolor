@@ -129,7 +129,7 @@ const readPage = (mainSel) => {
     const rg = document.createRange(); rg.selectNodeContents(e); const g = rg.getBoundingClientRect();
     const box = g.width && g.height ? { x: g.left / W, y: g.top / H, w: g.width / W, h: g.height / H } : whole;
     const ctl = e.closest('button,[role=button],[role=tab],label');
-    texts.push({ i: put(e), text, box, heading: /^H[1-4]$/.test(e.tagName), control: !!ctl && !/\d/.test(text) });
+    texts.push({ i: put(e), text, box, heading: /^H[1-4]$/.test(e.tagName), inRow: !!e.closest('tr, li, [role="row"]'), control: !!ctl && !/\d/.test(text) });
   }
   const controls = [];
   for (const e of document.querySelectorAll('a[href],button,[role=button],[role=tab],summary,[aria-expanded],input[type=search],input[placeholder]')) {
@@ -175,6 +175,8 @@ export const steadyOnly = (scenes, stories, gone, live) => {
   return keep.stories.length || keep.scenes.some((m) => m.score >= 3) ? keep : { scenes, stories };
 };
 const boxesOf = (st) => st.texts.map(({ box: b }) => [b.x, b.y, b.w, b.h].map((n) => Math.round(n * 1000) / 1000));
+// 화면 글자 그대로, 숫자만 아무 숫자나. 붙어 있는 요소 사이의 빈칸은 있을 수도 없을 수도 있다
+export const textPattern = (text) => '^\\s*' + text.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\d+(?:(?:,|\\\.)\d+)*/g, '[\\d,.]+')).join('\\s*') + '\\s*$';
 export const looseName = (at) => (at.name && /\d/.test(at.name) ? { ...at, name: '^\\s*' + at.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\d+(?:(?:,|\\\.)\d+)*/g, '[\\d,.]+').replace(/\s+/g, '\\s+') + '\\s*$', exact: undefined, re: true } : null);
 // 이 화면에 지금 '없습니다' 같은 안내가 있는가. 없던 안내가 찍을 때 생기면 그 사이 데이터가 바뀐 것이다(draft 가 찍기 전 확인으로 넣는다)
 // '취약점 0건' 처럼 표의 한 칸에 적힌 값은 빈 화면이 아니다. 결과 전체가 없다는 말만 본다.
@@ -259,6 +261,15 @@ export const findScenes = async (dirArg, opt = {}) => {
         if (loose && await loc(page, loose, {}, cfg).count().catch(() => 0) === 1) at = loose;
         return at;
       };
+      // 짚을 글자는 '몇 번째 칸'보다 그 글자로 찾는 편이 오래간다. 위에 띠 하나만 생겨도 순서가 밀린다.
+      // 목록의 줄은 다음에 다른 글자가 들어오므로 순서로 둔다
+      const textAt = async (t) => {
+        if (t.inRow || t.text.replace(/[^\p{L}]/gu, '').length < 4 || bad(t.text).length) return null;
+        const h = (await page.evaluateHandle((i) => window.__nl[i], t.i)).asElement(); if (!h) return null;
+        const at = { css: await h.evaluate((e) => e.localName), hasText: textPattern(t.text), re: true };
+        const same = await loc(page, at, {}, cfg).evaluateAll((list, e) => list.length === 1 && list[0] === e, h).catch(() => false);
+        await h.dispose(); return same ? at : null;
+      };
       const bad = (t) => findSensitive(t, cfg.sensitive, cfg.sensitiveAllow || []);
       // 짚을 글자: 값이 큰 것부터 위치 지정이 되는 것만 남긴다
       const points = async (list, n = 4) => {
@@ -266,7 +277,7 @@ export const findScenes = async (dirArg, opt = {}) => {
         for (const t of list.map((t) => ({ ...t, value: textValue(t) })).sort((a, b) => b.value - a.value)) {
           if (res.length >= n || t.value < 0.5) break;
           if (bad(t.text).length || res.some((r) => r.text.includes(t.text) || t.text.includes(r.text))) continue;
-          const at = await atOf(t.i); if (!at) continue;
+          const at = await textAt(t) || await atOf(t.i); if (!at) continue;
           res.push({ at, text: t.text, box: t.box, value: t.value });
         }
         return res;

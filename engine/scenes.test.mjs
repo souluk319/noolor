@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { forbidRe } from './lib.mjs';
-import { isLive, looseName, pageValue, scoreScene, steadyOnly, textValue, whyNot } from './scenes.mjs';
+import { isLive, looseName, pageValue, scoreScene, steadyOnly, textPattern, textValue, whyNot } from './scenes.mjs';
 import { compile, eul, sideOf, wrap, pointAt } from './draft.mjs';
 
 const rules = { forbid: forbidRe({ readonly: {} }), production: false };
@@ -134,4 +134,19 @@ test('몇 분 뒤에도 그대로 있을 장면만 남긴다', () => {
 test('윗줄과 틈이 좁으면 점을 그 틈에 둔다', () => {
   const box = { x: 0.74, y: 0.274, w: 0.11, h: 0.051 };
   assert.equal(pointAt('p', box, 'top', [[0.74, 0.222, 0.1, 0.02]])[3], -0.01); assert.equal(pointAt('p', box, 'top', [[0.74, 0.1, 0.1, 0.02]])[3], -0.026);
+});
+
+test('짚을 글자는 숫자가 달라져도, 요소 사이에 빈칸이 없어도 찾는다', () => {
+  const re = new RegExp(textPattern('정책 위반 413건 · 대기 6,388건 (최근)'));
+  assert.ok(re.test('정책 위반 7건 · 대기 12건 (최근)') && re.test(' 정책위반413건·대기6,388건(최근)\n') && !re.test('내 정책 위반 413건 · 대기 6,388건 (최근)'));
+});
+test('옆 칸이 바짝 붙어 있으면 점이 그 칸에 올라가지 않는다', () => {
+  const box = { x: 0.6614, y: 0.387, w: 0.0851, h: 0.041 }, next = [0.757, 0.3986, 0.07, 0.018];
+  assert.equal(pointAt('p', box, 'right', [])[2], 0.014); assert.equal(pointAt('p', box, 'right', [next])[2], 0.003); assert.notEqual(sideOf(box, [], [next]), 'right');
+});
+
+test('실제로 찍힌 자리가 있으면 말풍선을 그 자리에 맞춘다', () => {
+  const at = (real) => compile({ base: 'http://x.test/app' }, scenes, plan(), real).flows[0].chapters[0].steps.filter((s) => s.shot);
+  const low = at((set, shot, key) => (key === 'press' ? null : { x: 0.4, y: 0.86, w: 0.2, h: 0.03 })), was = at();
+  assert.equal(low.length, was.length); assert.ok(low.filter((s) => !s.press).every((s) => s.dir !== 'bottom'));   // 맨 아래로 밀리면 아래에 붙이지 않는다
 });

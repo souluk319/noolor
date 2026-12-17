@@ -42,6 +42,9 @@ const crowded = (box, dir, texts, near = 0.014) => {
   const py = dir === 'top' ? box.y - 0.026 : box.y + box.h + 0.026;
   return texts.some(([x, y, w, h]) => (y + h <= box.y + 0.004 || y >= box.y + box.h - 0.004) && py >= y - near && py <= y + h + near && x < box.x + box.w && x + w > box.x);
 };
+// 옆 칸이 바짝 붙어 있으면 옆으로 띄운 점이 그 칸에 올라간다
+const tightSide = (box, dir, texts) => (dir === 'right' || dir === 'left') && texts.some(([x, y, w, h]) => y < box.y + box.h && y + h > box.y
+  && (dir === 'right' ? x >= box.x + box.w - 0.004 && x <= box.x + box.w + 0.022 : x + w <= box.x + 0.004 && x + w >= box.x - 0.022));
 // 말풍선이 붙을 쪽: 화면 안에 들어가고, 짚는 글자와 같이 짚을 다른 자리를 덜 덮는 쪽
 export const sideOf = (box, others = [], texts = []) => {
   const W = 0.22, H = 0.2, gap = 0.03, cx = box.x + box.w / 2, cy = box.y + box.h / 2;
@@ -51,7 +54,7 @@ export const sideOf = (box, others = [], texts = []) => {
   ['right', 'bottom', 'left', 'top'].forEach((d, i) => {
     const [x, y] = rects[d], main = d === 'right' || d === 'left';
     const out = Math.max(0, -x, x + W - 1) * (main ? 10 : 2) + Math.max(0, -y, y + H - 1) * (main ? 2 : 10);
-    const cost = out * 10 + others.reduce((a, b) => a + over(x, y, b), 0) * 20 + texts.reduce((a, [bx, by, w, h]) => a + over(x, y, { x: bx, y: by, w, h }), 0) * 8 + i * 0.02 + (crowded(box, d, texts) ? 1 : 0);
+    const cost = out * 10 + others.reduce((a, b) => a + over(x, y, b), 0) * 20 + texts.reduce((a, [bx, by, w, h]) => a + over(x, y, { x: bx, y: by, w, h }), 0) * 8 + i * 0.02 + (crowded(box, d, texts) || tightSide(box, d, texts) ? 1 : 0);
     if (cost < low) { low = cost; best = d; }
   });
   return best;
@@ -61,6 +64,7 @@ export const pointAt = (key, box, dir, texts = []) => {
   let [edge, dx, dy] = ANCHOR[dir];
   // 옆에 붙일 수 없어 위아래로 온 경우: 옆줄과 틈이 있으면 그 틈에, 없으면 그 줄의 가장자리에 붙인다
   if (dy && crowded(box, dir, texts)) dy = Math.sign(dy) * (crowded(box, dir, texts, 0.004) ? -0.004 : 0.01);
+  if (dx && tightSide(box, dir, texts)) dx = Math.sign(dx) * 0.003;
   // 화면 끝에 닿으면 안쪽으로 들인다
   const x = (edge === 'r' ? box.x + box.w : edge === 'l' ? box.x : box.x + box.w / 2) + dx, y = (edge === 't' ? box.y : edge === 'b' ? box.y + box.h : box.y + box.h / 2) + dy;
   const inX = Math.min(0.98, Math.max(0.02, x)) - x, inY = Math.min(0.95, Math.max(0.05, y)) - y;
@@ -89,7 +93,8 @@ export const skeleton = (sc, scenes, count = 3) => ({
   }],
 });
 
-export const compile = (sc, scenes, plan) => {
+// real(세트, 사진, 이름): 실제로 찍힌 자리. 있으면 장면을 찾을 때의 자리 대신 쓴다(화면에 띠가 생기거나 사라져 밀렸을 수 있다)
+export const compile = (sc, scenes, plan, real = () => null) => {
   const errors = [], sets = {}, flows = [];
   const need = (v, where) => { if (typeof v !== 'string' || !v.trim()) errors.push(`${where} 이(가) 비어 있다`); return String(v || ''); };
   const prefix = new URL(sc.base).pathname.replace(/\/$/, '');
@@ -110,8 +115,9 @@ export const compile = (sc, scenes, plan) => {
       const point = (src, i, say, label) => {
         const p = src[i]; if (!p) { errors.push(`${where}: ${label} 의 ${i}번 글자가 없다(0~${src.length - 1})`); return; }
         const sh = shots[shots.length - 1], key = `p${Object.keys(sh.targets).length}`;
-        sh.targets[key] = p.at; sh.boxes.push(p.box);
-        steps.push({ shot: sh.name, key, box: p.box, say: need(say, `${where} ${label} 문구`), zoom: p.box.w < 0.3 && p.box.h < 0.09 });
+        const box = real(set, sh.name, key) || p.box;
+        sh.targets[key] = p.at; sh.boxes.push(box);
+        steps.push({ shot: sh.name, key, box, was: p.box, say: need(say, `${where} ${label} 문구`), zoom: p.box.w < 0.3 && p.box.h < 0.09 });
       };
       // 장면을 찾은 뒤로 데이터가 바뀌어 비거나 실패한 화면이면 찍기가 실패로 알린다
       const shoot = (sh) => caps.push({ do: 'check', at: scenes.app?.main || 'body', notText: [BROKEN, ...(sh.filled ? [NOTHING] : [])].map((r) => r.source).join('|'), why: `'${c.name}' 의 ${sh.name} 화면이 장면을 찾을 때와 다르게 비었거나 불러오지 못했다. 다시 찍거나 다른 장면을 고른다` },
@@ -122,8 +128,9 @@ export const compile = (sc, scenes, plan) => {
         if (st.move !== k) { errors.push(`${where}: 누르는 순서는 0부터 차례대로 적는다(${k} 자리에 ${st.move})`); break; }
         const m = story.moves[k]; if (!m) { errors.push(`${where}: ${k}번 누르기가 이 이야기에 없다`); break; }
         const sh = shots[shots.length - 1], n = String(++k).padStart(2, '0');
-        sh.targets.press = m.at; sh.boxes.push(m.box);
-        steps.push({ shot: sh.name, key: 'press', box: m.box, say: need(st.say, `${where} ${k}번째 누르기 문구`), press: true });
+        const box = real(set, sh.name, 'press') || m.box;
+        sh.targets.press = m.at; sh.boxes.push(box);
+        steps.push({ shot: sh.name, key: 'press', box, was: m.box, say: need(st.say, `${where} ${k}번째 누르기 문구`), press: true });
         shoot(sh);
         caps.push({ do: 'clip', name: `v${n}`, actions: [m.kind === 'search' ? { do: 'type', at: m.at, text: m.text } : { do: 'click', at: m.at }] });
         steps.push({ clip: `v${n}`, ...(m.kind === 'search' ? { play: true } : {}) });
@@ -136,9 +143,11 @@ export const compile = (sc, scenes, plan) => {
       let zoomed = false;
       const done = steps.map((s) => {
         if (s.clip) { zoomed = false; return s; }
-        const sh = shots.find((x) => x.name === s.shot), dir = sideOf(s.box, sh.boxes.filter((b) => b !== s.box), sh.texts);
+        const sh = shots.find((x) => x.name === s.shot), down = s.box.y + s.box.h / 2 - s.was.y - s.was.h / 2;
+        // 둘레의 글자도 같은 만큼 밀렸다고 본다
+        const texts = Math.abs(down) > 0.01 ? (sh.texts || []).map(([x, y, w, h]) => [x, y + down, w, h]) : sh.texts, dir = sideOf(s.box, sh.boxes.filter((b) => b !== s.box), texts);
         const zoom = s.zoom && !s.press && !zoomed; zoomed = zoom;
-        return { shot: s.shot, at: s.press ? 'press' : pointAt(s.key, s.box, dir, sh.texts), dir, say: wrap(s.say), ...(s.press ? { press: true } : {}), ...(zoom ? { zoom: true } : {}) };
+        return { shot: s.shot, at: s.press ? 'press' : pointAt(s.key, s.box, dir, texts), dir, say: wrap(s.say), ...(s.press ? { press: true } : {}), ...(zoom ? { zoom: true } : {}) };
       });
       if (!done.some((s) => s.press)) errors.push(`${where}: 누르는 단계가 없다`);
       if (done.length && done[done.length - 1].clip) errors.push(`${where}: 누른 뒤 무엇이 달라졌는지 짚는 단계(see)가 없다`);
@@ -152,7 +161,7 @@ export const compile = (sc, scenes, plan) => {
   return { sets, flows, errors: [...new Set(errors)] };
 };
 
-export const draft = (dirArg, { fresh = false, replace = false } = {}) => {
+export const draft = (dirArg, { fresh = false, replace = false, place = false } = {}) => {
   const sc = loadShowcase(dirArg), file = join(sc.work, 'scenes', 'scenes.json'), planFile = join(sc.dir, 'plan.json'), mark = join(sc.work, 'draft.json');
   if (!existsSync(file)) throw new Error('장면 찾기 결과가 없습니다. scenes 를 먼저 돌리세요');
   const scenes = read(file);
@@ -162,7 +171,9 @@ export const draft = (dirArg, { fresh = false, replace = false } = {}) => {
     writeFileSync(planFile, JSON.stringify(skeleton(sc, scenes), null, 2) + '\n');
     return { planFile, made: 'plan' };
   }
-  const plan = read(planFile), out = compile(sc, scenes, plan);
+  const metas = {}, metaOf = (set) => (metas[set] ??= existsSync(join(sc.dir, 'assets', set, 'meta.json')) ? read(join(sc.dir, 'assets', set, 'meta.json')) : {});
+  const real = (set, shot, key) => { const b = metaOf(set).shots?.[shot]?.[key]; return b && Number.isFinite(b.left) ? { x: b.left, y: b.top, w: b.right - b.left, h: b.bottom - b.top } : null; };
+  const plan = read(planFile), out = compile(sc, scenes, plan, place ? real : undefined);
   if (out.errors.length) return { planFile, errors: out.errors };
   const raw = readRaw(sc), before = existsSync(mark) ? read(mark) : { flows: {}, sets: [] };
   // 사람이 에디터에서 고친 주제는 덮어쓰지 않는다
@@ -181,7 +192,7 @@ export const draft = (dirArg, { fresh = false, replace = false } = {}) => {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   try {
-    const r = draft(args.find((a) => !a.startsWith('--')), { fresh: args.includes('--new'), replace: args.includes('--replace') });
+    const r = draft(args.find((a) => !a.startsWith('--')), { fresh: args.includes('--new'), replace: args.includes('--replace'), place: args.includes('--place') });
     if (r.errors) { console.error(`plan.json 을 더 채워야 합니다 (${r.planFile}):`); r.errors.forEach((e) => console.error('  · ' + e)); process.exit(1); }
     if (r.made === 'plan') { say(`뼈대를 만들었습니다: ${r.planFile}`); say('사진(작업 폴더의 scenes/)을 열어 보고 이야기를 고른 뒤 문구를 채우고 다시 부르세요'); }
     else { say(`초안을 적었습니다: 세트 ${r.sets.join(', ')} · 단계 ${r.steps}`); say('다음: theme(apply) → capture → build → check'); }
