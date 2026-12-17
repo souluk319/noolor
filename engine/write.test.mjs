@@ -196,3 +196,8 @@ test('시험용 이름: 후보에 없어도 화면에 그대로 있으면 받고
   const ask = (from, used = '') => nameIssues([{ from, to: 'web-image' }], [], 'library/native-2590 gs-eicar-rust@1.0.0', used).join();
   assert.equal(ask('native-2590') + ask('gs-eicar-rust'), ''); assert.match(ask('eicar-rust'), /화면에도 없/); assert.match(ask('native-2590', 'text native-#'), /바꿀 수 없다/);
 });
+test('시험 삼아 적은 한 줄은 그 줄 전체일 때만 단정한 말로 바꾼다', () => {
+  const ask = (from, to, used = '') => nameIssues([{ from, to }], [], '보완 대기 중\n요청사유가 성의없음.\n정책 위반 413건', used).join();
+  assert.equal(ask('요청사유가 성의없음.', '요청 사유 보완 필요'), ''); assert.match(ask('사유가 성의없음', '사유 보완'), /화면에도 없/); assert.match(ask('요청사유가 성의없음.', '보완 3건'), /짧은 이름/);
+  assert.equal('요청사유가 성의없음.'.replace(new RegExp(nameRule('요청사유가 성의없음.', '')[0], 'g'), '요청 사유 보완 필요'), '요청 사유 보완 필요');
+});
