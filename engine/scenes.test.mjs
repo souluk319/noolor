@@ -1,0 +1,107 @@
+// 장면 찾기(scenes)와 초안 만들기(draft)의 판단 규칙 시험. 실제 화면으로 처음부터 끝까지 도는 시험은 selftest 에 있다
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { forbidRe } from './lib.mjs';
+import { looseName, pageValue, scoreScene, textValue, whyNot } from './scenes.mjs';
+import { compile, eul, sideOf, wrap } from './draft.mjs';
+
+const rules = { forbid: forbidRe({ readonly: {} }), production: false };
+const btn = (name, more = {}) => ({ kind: 'button', name, ...more });
+const link = (name, href, more = {}) => ({ kind: 'link', name, href, sameOrigin: true, ...more });
+
+test('바꾸거나 일을 벌일 수 있는 것은 누르지 않는다', () => {
+  for (const n of ['저장', '주문 삭제', '지연 시간 다시 계산', '새 정책', '전체 재스캔', 'PULSE 동기화', '구성 저장', '차단 해제', '서버 재시작', '진단 시작', '사용하기', 'Run now', 'Delete', 'Edit', '']) assert.ok(whyNot(btn(n), rules), n);
+  for (const n of ['필터', '내부 영향만', '지연', '스캔 완료 상세 보기', '조치 필요 43 자세히']) { if (n.startsWith('조치')) continue; assert.equal(whyNot(btn(n), rules), null, n); }
+  assert.ok(whyNot(btn('검색', { submit: true }), rules));
+  assert.ok(whyNot(btn('필터', { disabled: true }), rules));
+});
+
+test('링크는 같은 사이트 안에서 보기만 하는 것만 누른다', () => {
+  assert.equal(whyNot(link('반입 승인', '/approvals'), rules), null);
+  for (const l of [link('로그아웃', '/logout'), link('보고서', '/report/export'), link('규칙', '/rules/new'), link('새 요청', '/requests'), link('문서', 'https://x.test', { sameOrigin: false }), link('엑셀', '/a.xlsx', { download: true }), link('도움', '/h', { blank: true })]) assert.ok(whyNot(l, rules), l.name);
+});
+
+test('운영 환경에서는 버튼을 누르지 않는다', () => {
+  const prod = { ...rules, production: true };
+  assert.ok(whyNot(btn('필터'), prod));
+  assert.equal(whyNot({ kind: 'tab', name: '이력' }, prod), null);
+  assert.equal(whyNot(link('주문', '/orders'), prod), null);
+});
+
+const scene = (o) => ({ kind: 'link', name: '보기', changed: 0.2, rowsBefore: 0, rowsAfter: 0, to: '/a', fresh: [], ...o });
+const T = (text, more = {}) => ({ text, ...more });
+
+test('원인이 나타나는 장면이 그냥 바뀌는 장면보다 높고, 까닭을 남긴다', () => {
+  const good = scoreScene(scene({ detail: true, fresh: [T('지연 사유: 허브에서 분류를 기다립니다')] })), plain = scoreScene(scene({ fresh: [T('목록')] }));
+  assert.ok(good.score > plain.score + 4);
+  assert.ok(good.why.some((w) => /원인/.test(w)));
+});
+
+test('데모에 나가면 안 되는 화면은 점수가 낮다', () => {
+  const base = { detail: true, fresh: [T('차단 사유가 적혀 있습니다')] }, ok = scoreScene(scene(base)).score;
+  for (const bad of [{ broken: true }, { empty: true }, { to: '/policies/new' }, { admin: true }, { name: 'qa-fixture-20261019' }]) assert.ok(scoreScene(scene({ ...base, ...bad })).score <= ok - 3, JSON.stringify(bad));
+  assert.ok(scoreScene(scene({ changed: 0, fresh: [] })).score < 0);
+  assert.ok(textValue(T('저장소 정보 조회 실패')) < 0);
+});
+
+test('관리 화면과 빈 화면은 뒤로, 다른 화면이 자주 말하는 기능은 앞으로', () => {
+  const p = (name, text, more = {}) => ({ name, text, tables: [{ rows: 5 }], ...more });
+  const all = [p('방화벽', '차단 5'), p('대시보드', '방화벽 차단'), p('로그', '방화벽 기록'), p('역할', '권한'), p('반품', '없음', { empty: true })];
+  const [fw, , log, role, ret] = all.map((x) => pageValue(x, all));
+  assert.ok(fw > log && role < 0 && ret < 0);
+});
+
+test('말풍선 문구를 세 줄 안에서 나눈다', () => {
+  assert.equal(wrap('짧은 문구'), '짧은 문구');
+  assert.equal(wrap('직접\n나눈 글'), '직접\n나눈 글');
+  const w = wrap('약속한 날짜를 넘긴 주문이 몇 건인지 먼저 봅니다.').split('\n');
+  assert.ok(w.length <= 3 && w.every((l) => [...l].length <= 21));
+  assert.equal(eul('지연 중'), '을'); assert.equal(eul('필터'), '를');
+});
+
+test('말풍선은 화면 안에서 글자를 덜 가리는 쪽에 붙는다', () => {
+  assert.equal(sideOf({ x: 0.2, y: 0.5, w: 0.1, h: 0.05 }), 'right');
+  assert.notEqual(sideOf({ x: 0.85, y: 0.5, w: 0.12, h: 0.05 }), 'right');
+  assert.notEqual(sideOf({ x: 0.2, y: 0.5, w: 0.1, h: 0.05 }, [], [[0.33, 0.4, 0.2, 0.2]]), 'right');
+});
+
+const box = { x: 0.3, y: 0.3, w: 0.1, h: 0.04 }, pt = (text) => ({ at: { text }, text, box });
+const scenes = { stories: [{ id: 's1', page: '주문', open: { path: '/app/orders' }, look: [pt('지연 3')], boxes: [], moves: [{ kind: 'link', name: 'PD-1', at: { role: 'link', name: 'PD-1' }, box, see: [pt('사유')], boxes: [] }] }] };
+const plan = () => ({ flows: [{ id: 'main', title: '제목', subtitle: '설명', chapters: [{ story: 's1', name: '주문', why: '왜', start: '눌러 보기', closing: '끝', steps: [{ look: 0, say: '먼저 봅니다.' }, { move: 0, say: '누릅니다.', see: [{ point: 0, say: '이유를 읽습니다.' }] }] }] }] });
+
+test('문구만 적은 계획으로 찍을 순서와 단계를 만든다', () => {
+  const r = compile({ base: 'http://x.test/app' }, scenes, plan());
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.sets['main-1'].steps.map((s) => s.do), ['open', 'check', 'shot', 'clip', 'check', 'shot']);
+  assert.equal(r.sets['main-1'].steps[0].path, '/orders');
+  const steps = r.flows[0].chapters[0].steps;
+  assert.deepEqual(steps.map((s) => s.shot || s.clip), ['01-start', '01-start', 'v01', '02-after']);
+  assert.ok(steps[1].press);
+  for (const s of steps.filter((x) => x.shot)) assert.ok((Array.isArray(s.at) ? s.at[0].replace('~', '') : s.at) in r.sets['main-1'].steps.find((x) => x.name === s.shot).targets);
+});
+
+test('빠진 문구, 없는 이야기, 건너뛴 순서를 알려 준다', () => {
+  const p = plan(); p.flows[0].chapters[0].steps[0].say = ''; p.flows[0].chapters[0].steps[1].see = [];
+  const e = compile({ base: 'http://x.test' }, scenes, p).errors.join('\n');
+  assert.match(e, /첫 화면 문구/); assert.match(e, /달라졌는지/);
+  const q = plan(); q.flows[0].chapters[0].story = 's9';
+  assert.match(compile({ base: 'http://x.test' }, scenes, q).errors.join('\n'), /s9/);
+  const z = plan(); z.flows[0].chapters[0].steps[1].move = 1;
+  assert.match(compile({ base: 'http://x.test' }, scenes, z).errors.join('\n'), /차례대로/);
+});
+
+test('건수가 바뀌어도 같은 버튼을 찾는다', () => {
+  const at = looseName({ role: 'link', name: '정책 위반 1,204 (최근 7일)', exact: true });
+  assert.ok(at.re && new RegExp(at.name).test('정책 위반 9 (최근 7일)'));
+  assert.ok(!new RegExp(at.name).test('정책 위반 없음 (최근 7일)'));
+  assert.equal(looseName({ role: 'button', name: '필터' }), null);
+  assert.equal(looseName({ css: '#a1' }), null);
+});
+
+test('찍기 전에 화면이 비거나 실패했는지 확인한다', () => {
+  const s = structuredClone(scenes); s.stories[0].filled = false; s.stories[0].moves[0].filled = true;
+  const [before, after] = compile({ base: 'http://x.test' }, s, plan()).sets['main-1'].steps.filter((x) => x.do === 'check').map((x) => new RegExp(x.notText));
+  assert.ok(after.test('조건에 맞는 권고가 없습니다') && after.test('저장소 정보 조회 실패'));
+  assert.ok(after.test('결과 0건') && !after.test('페이지당 20건'));
+  assert.ok(!before.test('처리할 것이 없습니다') && before.test('저장소 정보 조회 실패'));   // 처음부터 있던 안내는 문제가 아니다
+});

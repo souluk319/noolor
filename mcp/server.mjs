@@ -26,6 +26,12 @@ const TOOLS = [
   { name: 'productshow_explore', description: '둘러보기. 로그인해서 메뉴를 전부 읽고 메뉴마다 들어가 제목·설명 글·버튼·표·민감 정보를 적고 사진을 남긴다. 이동만 하고 아무것도 누르지 않는다. 결과 summary.md 와 사진을 에이전트가 읽고 기능마다 "무엇을 막거나 해결하는가"를 채운다.',
     inputSchema: { type: 'object', required: ['dir'], properties: { dir: dirProp, max: { type: 'number', description: '볼 화면 수(기본 40)' }, paths: { type: 'array', items: { type: 'string' }, description: '이 주소들만 볼 때' } } },
     run: (a) => ['explore.mjs', a.dir, a.max && `--max=${a.max}`, a.paths?.length && `--paths=${a.paths.join(',')}`] },
+  { name: 'productshow_scenes', description: '장면 찾기. explore 뒤에 부른다. 화면마다 탭·거르기·목록의 링크처럼 보기만 바꾸는 것을 실제로 눌러 보고 앞뒤를 비교해, 데모에 넣을 장면을 점수와 까닭을 붙여 고르고 이어지는 이야기로 묶는다. 바꾸는 이름의 버튼은 누르지 않고 GET 요청만 나간다. 5~10분 걸린다. 결과 summary.md 와 사진을 에이전트가 열어 보고 이야기를 고른다. focus 에는 둘러본 뒤 제품의 중심이라고 판단한 화면 이름을 준다.',
+    inputSchema: { type: 'object', required: ['dir'], properties: { dir: dirProp, focus: { type: 'array', items: { type: 'string' }, description: '이 화면들만 본다(메뉴 이름). 없으면 점수가 높은 화면부터' }, pages: { type: 'number', description: '볼 화면 수(기본 10)' }, clicks: { type: 'number', description: '화면마다 눌러 볼 수(기본 8)' }, minutes: { type: 'number', description: '시간 한도(분, 기본 12)' } } },
+    run: (a) => ['scenes.mjs', a.dir, a.focus?.length && `--focus=${a.focus.join(',')}`, a.pages && `--pages=${a.pages}`, a.clicks && `--clicks=${a.clicks}`, a.minutes && `--minutes=${a.minutes}`] },
+  { name: 'productshow_draft', description: '초안 만들기. scenes 뒤에 부른다. 처음 부르면 점수가 높은 이야기로 plan.json 뼈대를 만든다. 에이전트가 이야기를 고르고 문구를 채운 뒤 다시 부르면 찍을 순서(sets)와 단계(flows)를 showcase.json 에 적는다. 선택자, 가리킬 자리, 말풍선 방향, 확대, 줄 나누기는 도구가 정하므로 손으로 적지 않는다. 사람이 에디터에서 고친 주제는 덮어쓰지 않는다.',
+    inputSchema: { type: 'object', required: ['dir'], properties: { dir: dirProp, fresh: { type: 'boolean', description: 'plan.json 뼈대를 새로 만든다(있던 것은 작업 폴더에 남긴다)' }, replace: { type: 'boolean', description: '초안 뒤에 고친 주제도 새로 만든다. 사람이 그러라고 할 때만' } } },
+    run: (a) => ['draft.mjs', a.dir, a.fresh && '--new', a.replace && '--replace'] },
   { name: 'productshow_capture', description: '찍기. showcase.json 의 sets 에 적힌 순서대로 제품을 조작하며 정지 화면·화면이 넘어가는 영상·요소 위치를 남긴다. 읽기 전용 잠금이 걸려 있다(GET 요청만, 바꾸는 이름의 버튼은 누르지 않음). 기존 결과는 지우지 않고 날짜 폴더로 복사해 둔다. 몇 분 걸린다. 사람이 구성안을 확인한 뒤에만 부른다.',
     inputSchema: { type: 'object', required: ['dir'], properties: { dir: dirProp, sets: { type: 'array', items: { type: 'string' }, description: '찍을 세트 이름들. 없으면 전부' } } },
     run: (a) => ['capture.mjs', a.dir, ...(a.sets || [])] },
@@ -52,7 +58,7 @@ const TOOLS = [
 
 const READ_ONLY = new Set(['productshow_playbook', 'productshow_reference', 'productshow_doctor']);
 const codexPlugin = process.argv[2] === '--codex-plugin';
-const browserTools = new Set(['productshow_doctor', 'productshow_explore', 'productshow_capture', 'productshow_theme',
+const browserTools = new Set(['productshow_doctor', 'productshow_explore', 'productshow_scenes', 'productshow_capture', 'productshow_theme',
   'productshow_session', 'productshow_check', 'productshow_shots', 'productshow_embed']);
 if (codexPlugin) {
   READ_ONLY.delete('productshow_doctor');

@@ -81,7 +81,7 @@ try {
   const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'selftest', version: '0' } });
   ok('MCP 서버가 응답한다', init.result?.serverInfo?.name === 'productshow');
   const list = (await rpc('tools/list')).result.tools;
-  ok('도구 13개가 보인다', list.length === 13 && list.every((t) => t.description && t.inputSchema), list.map((t) => t.name.replace('productshow_', '')).join(' '));
+  ok('도구 15개가 보인다', list.length === 15 && list.every((t) => t.description && t.inputSchema), list.map((t) => t.name.replace('productshow_', '')).join(' '));
   ok('없는 도구는 오류로 답한다', (await tool('nope')).isError);
   ok('필수 값이 빠지면 오류로 답한다', (await tool('build')).isError);
   ok('절차서를 돌려준다', /## 2\. 둘러보기/.test((await tool('playbook')).text));
@@ -108,6 +108,32 @@ try {
   const ex = await tool('explore', { dir });
   ok('둘러보기: 메뉴 3개를 읽는다', /메뉴 3개/.test(ex.text) && /반품.*비어 있음|비어 있음.*반품/s.test(ex.text), ex.text.split('\n')[0]);
   ok('둘러보기: 가린 이름·이메일이 화면에 남지 않는다', !/민감 정보처럼 보이는 것이 있는 화면/.test(ex.text));
+
+  // 자동으로 만들기: 주소만 있는 새 폴더에서 장면을 찾고, 문구만 채워 초안을 만든 뒤 찍고 엮고 점검한다(설정을 손으로 적지 않는다)
+  {
+    const adir = join(ROOT, '.work', 'selftest-auto', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-'));
+    await tool('init', { dir: adir, url: app.url, name: 'Parcel Desk', environment: 'demo', userEnv: 'PD_ID', passEnv: 'PD_PASS', audience: '배송 운영 담당자' });
+    writeFileSync(join(adir, '.env'), 'PD_ID=demo\nPD_PASS=demo-only\n');
+    const ac = JSON.parse(readFileSync(join(adir, 'showcase.json'), 'utf8'));
+    Object.assign(ac, { mask: [['김민수', 'g', '데모 사용자']] }); ac.login.done = 'nav';
+    writeFileSync(join(adir, 'showcase.json'), JSON.stringify(ac, null, 2));
+    await tool('explore', { dir: adir });
+    const sn = await tool('scenes', { dir: adir });
+    const found = sn.isError ? { stories: [], notPressed: [], blocked: [] } : JSON.parse(readFileSync(join(adir, '.work', 'scenes', 'scenes.json'), 'utf8'));
+    ok('장면 찾기: 지연 건수 → 주문 → 늦는 이유로 이어지는 이야기를 스스로 찾는다', found.stories[0]?.moves.length >= 2 && /지연 중/.test(found.stories[0].moves[0].name) && /기다리는 중|기다립니다/.test(JSON.stringify(found.stories[0].moves.at(-1).see)), sn.text.split('\n').filter((l) => /이야기:/.test(l)).join(' ').slice(0, 160));
+    ok('장면 찾기: 삭제·다시 계산은 누르지 않고, 막힌 요청도 없다', ['주문 삭제', '지연 시간 다시 계산'].every((n) => found.notPressed.some((p) => p.name === n)) && !found.blocked.length);
+    await tool('draft', { dir: adir });
+    const empty = await tool('draft', { dir: adir });
+    ok('초안: 문구가 비어 있으면 무엇을 채울지 알려 준다', empty.isError && /비어 있다/.test(empty.text));
+    const pf = join(adir, 'plan.json'), plan = JSON.parse(readFileSync(pf, 'utf8'));
+    Object.assign(plan.flows[0], { title: '늦는 배송을 먼저 압니다', subtitle: '늦는 주문을 찾아 직접 눌러보세요.', tab: '배송 지연' });
+    for (const c of plan.flows[0].chapters) { c.why = '어느 주문이 왜 늦는지 압니다.'; c.closing = '늦는 이유를 찾았습니다'; for (const st of c.steps) { if (!st.say) st.say = '먼저 늦는 주문을 살펴봅니다.'; for (const v of st.see || []) v.say = '무엇이 달라졌는지 여기서 읽습니다.'; } }
+    writeFileSync(pf, JSON.stringify(plan, null, 2));
+    const dr = await tool('draft', { dir: adir }), ca = await tool('capture', { dir: adir }), bu = await tool('build', { dir: adir }), ch = await tool('check', { dir: adir, quick: !full });
+    ok('초안 → 찍기 → 엮기 → 점검: 설정을 손으로 적지 않고 문제 0건', !dr.isError && /실패 0/.test(ca.text) && !bu.isError && /문제 0건/.test(ch.text), [ca.text.match(/DONE.*/)?.[0], ch.text.match(/문제 \d+건/)?.[0]].join(' · '));
+    const edited = JSON.parse(readFileSync(join(adir, 'showcase.json'), 'utf8')); edited.flows[0].chapters[0].steps[0].say = '사람이 고친 문구'; writeFileSync(join(adir, 'showcase.json'), JSON.stringify(edited, null, 2));
+    ok('초안: 사람이 고친 주제는 덮어쓰지 않는다', (await tool('draft', { dir: adir })).isError && /사람이 고친 문구/.test(readFileSync(join(adir, 'showcase.json'), 'utf8')));
+  }
 
   const cap = await tool('capture', { dir });
   // 견본 제품은 화면이 한 번에 바뀌어(프레임 2개) 영상이 안 만들어지는 전환이 있다. 그런 곳은 영상 없이 바로 넘어간다
@@ -234,6 +260,12 @@ finally {
   for (const f of [join(dir, 'showcase.json'), join(dir, 'assets', 'locks', 'meta.json')]) {
     if (existsSync(f)) writeFileSync(f, readFileSync(f, 'utf8').replaceAll(app.url, SAMPLE_URL));
   }
+}
+// 장면 찾기와 초안 만들기의 판단 규칙
+{
+  const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'scenes.test.mjs')], { encoding: 'utf8', cwd: ROOT });
+  const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
+  ok('장면 찾기·초안: 판단 규칙 시험', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
 }
 // 영상 부품: 로딩 구간 빼기와 누름 표시(각각 견본 앱을 따로 띄워 본다)
 {
