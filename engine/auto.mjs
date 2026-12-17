@@ -47,6 +47,8 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 3,
     ok = true;
   }
   left.push(...(review?.todo || []), ...(review?.questions || []).map((q) => `정할 것: ${q.ask}`));
+  // 남는 단계 사진이 마지막 결과와 같게 다시 찍는다
+  if (ok && history.some((x) => /^고침: main-/.test(x))) await must('shots', 'main');
   if (ok) { note('6가지 환경에서 점검한다'); const r = await run('check'); if (r.code !== 0) { ok = false; left.push(`점검: ${r.text.split('\n').filter((l) => /✘|^문제/.test(l)).join(' ').slice(0, 300)}`); } }
   const result = { ok: ok && !left.length, seconds: Math.round((Date.now() - t0) / 1000), left: [...new Set(left)], history };
   writeFileSync(join(sc.work, 'auto.json'), JSON.stringify(result, null, 2));

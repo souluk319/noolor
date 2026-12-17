@@ -40,7 +40,7 @@ const obj = (properties) => ({ type: 'object', properties, required: Object.keys
 const S = { type: 'string' }, N = { type: 'integer' }, arr = (items) => ({ type: 'array', items });
 const CHAPTER = {
   use: { type: 'string', description: '이야기 번호(s1) 또는 장면 번호(m3)' }, name: { type: 'string', description: '챕터 이름. 2~8자' },
-  why: { type: 'string', description: '이 챕터가 덜어 주는 걱정 한 문장' }, start: { type: 'string', description: '시작 버튼. 동사로 끝나는 4~12자' }, closing: { type: 'string', description: '끝에서 보여 줄 한마디' },
+  why: { type: 'string', description: "이 챕터에서 할 수 있게 되는 일 한 문장, 40자 안. 예: 늦는 주문을 고객보다 먼저 압니다. '걱정을 덜어 줍니다' 같은 설명투는 쓰지 않는다" }, start: { type: 'string', description: '시작 버튼. 동사로 끝나는 4~12자' }, closing: { type: 'string', description: '끝에서 보여 줄 한마디' },
   look: arr(obj({ point: N, say: S })), moves: arr(obj({ say: S, see: arr(obj({ point: N, say: S })) })),
 };
 const PLAN = obj({ audience: S, pain: S, promise: S, tab: S, title: S, subtitle: S, chapters: arr(obj(CHAPTER)) });
@@ -170,8 +170,10 @@ export const lookPlan = async (dir, ask = askClaude) => {
   const { sc, scenes, file } = open(dir), plan = read(file), f = plan.flows[0], cwd = join(sc.work, 'shots', f.id);
   const shots = []; f.chapters.forEach((c, i) => { let n = 1; for (const s of c.steps) { shots.push([i, `c${i}-${n}.png`, s.say]); n += s.look != null ? 1 : 2; for (const v of s.see || []) { shots.push([i, `c${i}-${n}.png`, v.say]); n++; } } });
   const have = shots.filter(([, p]) => existsSync(join(cwd, p))); if (!have.length) throw new Error('단계 사진이 없습니다. shots 를 먼저 돌리세요');
+  const masked = [...new Set(['DEMO', 'user@example.com', ...(sc.cfg.mask || []).map((m) => m[2]), ...(sc.cfg.maskCss || []).map((m) => m[1]).filter((v) => v !== 'blur')])].filter(Boolean).map((v) => `'${v}'`).join(', ');
   const now = f.chapters.map((c) => ({ use: c.scene || c.story, name: c.name, why: c.why, start: c.start, closing: c.closing, look: c.steps.filter((s) => s.look != null).map((s) => ({ point: s.look, say: s.say })), moves: c.steps.filter((s) => s.move != null).map((s) => ({ say: s.say, see: s.see || [] })) }));
-  const r = await until(ask, { cwd, system: RULES, schema: obj({ fixes: arr(obj({ chapter: N, problem: S, chapterNow: obj(CHAPTER) })), cannot: arr(S) }), prompt: `${about(sc)}\n\n다 만든 데모의 단계 사진이다. 전부 열어 처음 온 방문자의 눈으로 본다. 말풍선의 말과 가리키는 곳이 어긋나거나, 앞뒤가 이어지지 않거나, 화면에 없는 말을 하거나, 무슨 뜻인지 모를 말이 있으면 그 챕터를 고친다. 괜찮으면 fixes 를 비운다. 취향만의 차이로 고치지 않는다.\n- chapter 는 0부터 센 번호다. chapterNow 에는 고친 챕터 전체를 적고 use 는 바꾸지 않는다\n- 문구로 고칠 수 없는 문제(화면이 비었다, 사람 이름이 보인다, 시험 환경 표시가 보인다)는 cannot 에 사진 이름과 함께 적는다\n\n사진과 문구:\n${have.map(([i, p, t]) => `- 챕터 ${i} · ${p} · "${flat(t)}"`).join('\n')}\n\n지금 챕터:\n${JSON.stringify(now)}\n\n고를 수 있는 글자:\n${now.map((c) => unitText(unitOf(scenes, c.use))).join('\n\n')}` },
+  const r = await until(ask, { cwd, system: RULES, schema: obj({ fixes: arr(obj({ chapter: N, problem: S, chapterNow: obj(CHAPTER) })), cannot: arr(S) }), prompt: `${about(sc)}\n\n다 만든 데모의 단계 사진이다. 전부 열어 처음 온 방문자의 눈으로 본다. 말풍선의 말과 가리키는 곳이 어긋나거나, 앞뒤가 이어지지 않거나, 화면에 없는 말을 하거나, 무슨 뜻인지 모를 말이 있으면 그 챕터를 고친다. 괜찮으면 fixes 를 비운다. 취향만의 차이로 고치지 않는다.\n- chapter 는 0부터 센 번호다. chapterNow 에는 고친 챕터 전체를 적고 use 는 바꾸지 않는다\n- 문구로 고칠 수 없는 문제(화면이 비었다, 사람 이름이 보인다, 시험 환경 표시가 보인다)는 cannot 에 사진 이름과 함께 적는다
+- ${masked} 은(는) 일부러 바꿔 놓은 글자이니 문제가 아니다. 재생기의 버튼과 말풍선이 화면 한쪽을 덮는 것도 문제가 아니다\n\n사진과 문구:\n${have.map(([i, p, t]) => `- 챕터 ${i} · ${p} · "${flat(t)}"`).join('\n')}\n\n지금 챕터:\n${JSON.stringify(now)}\n\n고를 수 있는 글자:\n${now.map((c) => unitText(unitOf(scenes, c.use))).join('\n\n')}` },
     (x) => x.fixes.flatMap((v) => (!now[v.chapter] ? [`chapter ${v.chapter} 은(는) 없다`] : v.chapterNow.use !== now[v.chapter].use ? [`챕터 ${v.chapter} 의 use 는 ${now[v.chapter].use} 로 둔다`] : chapterIssues(scenes, v.chapterNow, `챕터 ${v.chapter}`))));
   const fixes = r.fixes.filter((v) => JSON.stringify(toChapter(scenes, v.chapterNow)) !== JSON.stringify(f.chapters[v.chapter]));
   for (const v of fixes) f.chapters[v.chapter] = toChapter(scenes, v.chapterNow);
