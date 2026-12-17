@@ -163,6 +163,9 @@ export const compile = (sc, scenes, plan, real = () => null, avoid = {}) => {
   return { sets, flows, errors: [...new Set(errors)] };
 };
 
+// 짚는 글자는 칸 전체가 아니라 글자가 차지한 자리를 쓴다. 칸 폭으로 보면 글자 옆의 빈자리를 없는 것으로 안다
+export const placeOf = (b, key) => (!b || !Number.isFinite(b.left) ? null : key !== 'press' && b.tight ? { ...b.tight } : { x: b.left, y: b.top, w: b.right - b.left, h: b.bottom - b.top });
+
 export const draft = (dirArg, { fresh = false, replace = false, place = false, avoid = {} } = {}) => {
   const sc = loadShowcase(dirArg), file = join(sc.work, 'scenes', 'scenes.json'), planFile = join(sc.dir, 'plan.json'), mark = join(sc.work, 'draft.json');
   if (!existsSync(file)) throw new Error('장면 찾기 결과가 없습니다. scenes 를 먼저 돌리세요');
@@ -174,7 +177,7 @@ export const draft = (dirArg, { fresh = false, replace = false, place = false, a
     return { planFile, made: 'plan' };
   }
   const metas = {}, metaOf = (set) => (metas[set] ??= existsSync(join(sc.dir, 'assets', set, 'meta.json')) ? read(join(sc.dir, 'assets', set, 'meta.json')) : {});
-  const real = (set, shot, key) => { const b = metaOf(set).shots?.[shot]?.[key]; return b && Number.isFinite(b.left) ? { x: b.left, y: b.top, w: b.right - b.left, h: b.bottom - b.top } : null; };
+  const real = (set, shot, key) => { return placeOf(metaOf(set).shots?.[shot]?.[key], key); };
   const plan = read(planFile), out = compile(sc, scenes, plan, place ? real : undefined, avoid);
   if (out.errors.length) return { planFile, errors: out.errors };
   const raw = readRaw(sc), before = existsSync(mark) ? read(mark) : { flows: {}, sets: [] };

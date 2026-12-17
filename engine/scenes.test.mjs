@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { forbidRe } from './lib.mjs';
 import { isLive, looseName, pageValue, scoreScene, steadyOnly, textPattern, textValue, whyNot } from './scenes.mjs';
-import { compile, eul, sideOf, wrap, pointAt } from './draft.mjs';
+import { compile, eul, sideOf, wrap, pointAt, placeOf } from './draft.mjs';
 
 const rules = { forbid: forbidRe({ readonly: {} }), production: false };
 const btn = (name, more = {}) => ({ kind: 'button', name, ...more });
@@ -154,4 +154,9 @@ test('실제로 찍힌 자리가 있으면 말풍선을 그 자리에 맞춘다'
 test('점검에서 걸린 쪽은 피해서 말풍선을 놓는다', () => {
   const steps = (avoid) => compile({ base: 'http://x.test/app' }, scenes, plan(), undefined, avoid).flows[0].chapters[0].steps, was = steps()[0].dir;
   const now = steps({ 'main-1:1': [was] }); assert.notEqual(now[0].dir, was); assert.equal(now[1].dir, steps()[1].dir);
+});
+
+test('찍힌 자리는 짚는 글자면 글자 폭, 누를 곳이면 전체를 쓴다', () => {
+  const b = { left: 0.27, right: 0.56, top: 0.6, bottom: 0.7, tight: { x: 0.27, y: 0.64, w: 0.09, h: 0.02 } };
+  assert.deepEqual(placeOf(b, 'p0'), b.tight); assert.ok(Math.abs(placeOf(b, 'press').w - 0.29) < 1e-9); assert.equal(placeOf(undefined, 'p0'), null);
 });
