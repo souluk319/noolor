@@ -15,5 +15,11 @@
   document.getElementById('p').dataset.flow = 'flows/' + name + '.json';
 </script>
 <script src="player/player.js"></script>
+<script>
+  // 액자 높이를 내용에 맞추도록 바깥 페이지에 알린다(배치를 고른 쇼케이스는 화면 폭에 따라 높이가 달라진다)
+  if (parent !== window) new ResizeObserver(function () {
+    parent.postMessage({ productshowHeight: Math.ceil(document.getElementById('p').getBoundingClientRect().height) }, '*');
+  }).observe(document.getElementById('p'));
+</script>
 </body>
 </html>
