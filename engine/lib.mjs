@@ -193,11 +193,13 @@ export const makeReady = (page, cfg) => async (ms = 45000) => page.waitForFuncti
   if (!m) return false;
   const marks = [...m.querySelectorAll(['[class*="skeleton"]', '[class*="animate-pulse"]', '[aria-busy="true"]', ...loading].join(','))];
   if (marks.length) {
-    // 늘 떠 있는 작은 표시(몇 시간째 도는 동기화 막대)는 로딩이 아니다. 화면을 조금만 차지하고 본문 글자가 6초 동안 그대로면 다 뜬 것으로 본다
-    const area = marks.reduce((n, e) => { const r = e.getBoundingClientRect(); return n + Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)); }, 0) / (innerWidth * innerHeight);
+    // 늘 떠 있는 표시(몇 시간째 도는 동기화 막대와 안내 띠)는 로딩이 아니다. 글자가 없는 것은 뼈대일 수 있어 좁을 때만,
+    // 글자가 있는 것은 이미 내용을 보여 주고 있으므로 화면의 30%까지 봐준다. 거기에 본문 글자가 6초 동안 그대로면 다 뜬 것으로 본다
+    const part = (list) => list.reduce((n, e) => { const r = e.getBoundingClientRect(); return n + Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)); }, 0) / (innerWidth * innerHeight);
+    const says = (e) => (e.innerText || '').trim().length > 1;
     const len = m.innerText.length, now = performance.now(), was = (window.__psSteady ??= { len, at: now });
     if (was.len !== len) Object.assign(was, { len, at: now });
-    if (area > 0.05 || len < 120 || now - was.at < 6000) return false;
+    if (part(marks.filter((e) => !says(e))) > 0.05 || part(marks.filter(says)) > 0.3 || len < 120 || now - was.at < 6000) return false;
   }
   if (text && new RegExp(text).test(m.innerText)) return false;
   const tb = m.querySelector('tbody');
