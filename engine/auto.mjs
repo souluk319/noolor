@@ -16,7 +16,7 @@ const runTool = (dir) => (tool, ...args) => new Promise((done) => {
 
 // run·ai 를 바꿔 끼워 순서만 시험할 수 있다
 export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4, run = runTool(dirArg), ai = { pickFocus, writePlan, fillPlan, lookPlan }, log = say, wait = (s) => new Promise((r) => { setTimeout(r, s * 1000); }) } = {}) => {
-  const sc = loadShowcase(dirArg), at = STEPS.indexOf(from), t0 = Date.now(), left = [], history = [];
+  const sc = loadShowcase(dirArg), at = STEPS.indexOf(from), t0 = Date.now(), left = [], history = [], renamed = [];
   if (at < 0) throw new Error(`from 은 ${STEPS.join(', ')} 가운데 하나다`);
   const note = (t) => { history.push(t); log(`[${Math.round((Date.now() - t0) / 1000)}초] ${t}`); };
   const must = async (tool, ...a) => { const r = await run(tool, ...a); if (r.code !== 0 && r.code !== 2) throw new Error(`${tool} 에서 멈췄다: ${r.text.trim().split('\n').slice(-4).join(' ').slice(0, 400)}`); return r; };
@@ -27,7 +27,7 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
   }
   if (at <= 2) { note(`이야기를 고르고 문구를 쓴다`); note(`챕터: ${(await ai.writePlan(dirArg)).chapters.join(', ')}`); }
   await must('draft'); if (at <= 2) await must('theme', '--apply');
-  let sets = [], ok = false, review = null, looked = false, dropped = false;
+  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = false;
   for (let i = 1; i <= rounds && !ok; i++) {
     note(`찍는다${sets.length ? ` (${sets.join(', ')} 만)` : ''}`); await must('capture', ...sets);
     await must('review', '--apply'); review = JSON.parse(readFileSync(join(sc.work, 'review', 'review.json'), 'utf8'));
@@ -49,18 +49,21 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
       continue;
     }
     await must('build');
-    if (!looked) {
-      looked = true; await must('shots', 'main'); note('방문자 눈으로 사진을 본다');
-      const r = await ai.lookPlan(dirArg); left.push(...r.cannot.map((x) => `사진에서 본 것: ${x}`));
-      if (r.fixes.length) { r.fixes.forEach((x) => note(`고침: ${x.set} ${x.problem}`)); sets = [...new Set(r.fixes.map((x) => x.set))]; await must('draft'); rounds = Math.max(rounds, i + 1); continue; }
+    if (looks < 2) {
+      await must('shots', 'main'); stale = false; note('방문자 눈으로 사진을 본다');
+      const r = await ai.lookPlan(dirArg), names = r.names || []; seen = r.cannot.map((x) => `사진에서 본 것: ${x}`);
+      // 이름을 바꿨으면 바뀐 화면을 한 번 더 본다. 그 밖에는 한 번으로 끝낸다
+      looks = names.length && !looks ? 1 : 2;
+      if (names.length) { renamed.push(...names); note(`시험용 이름을 예시 이름으로 바꿨다: ${names.map((v) => `${v.from} → ${v.to}`).join(', ')}`); }
+      if (r.fixes.length || names.length) { r.fixes.forEach((x) => note(`고침: ${x.set} ${x.problem}`)); sets = [...new Set([...r.fixes.map((x) => x.set), ...(r.nameSets || [])])].sort(); stale = true; await must('draft'); rounds = Math.max(rounds, i + 1); continue; }
     }
     ok = true;
   }
-  left.push(...(review?.todo || []), ...(review?.questions || []).map((q) => `정할 것: ${q.ask}`));
+  left.push(...seen, ...(review?.todo || []), ...(review?.questions || []).map((q) => `정할 것: ${q.ask}`));
   // 남는 단계 사진이 마지막 결과와 같게 다시 찍는다
-  if (ok && history.some((x) => /^고침: main-/.test(x))) await must('shots', 'main');
+  if (ok && stale) await must('shots', 'main');
   if (ok) { note('6가지 환경에서 점검한다'); const r = await run('check'); if (r.code !== 0) { ok = false; left.push(`점검: ${r.text.split('\n').filter((l) => /✘|^문제/.test(l)).join(' ').slice(0, 300)}`); } }
-  const result = { ok: ok && !left.length, seconds: Math.round((Date.now() - t0) / 1000), left: [...new Set(left)], history };
+  const result = { ok: ok && !left.length, seconds: Math.round((Date.now() - t0) / 1000), left: [...new Set(left)], renamed, history };
   writeFileSync(join(sc.work, 'auto.json'), JSON.stringify(result, null, 2));
   return result;
 };

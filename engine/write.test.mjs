@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { auto } from './auto.mjs';
-import { fillPlan, lookPlan, pickFocus, planIssues, until, writePlan } from './write.mjs';
+import { fillPlan, lookPlan, nameIssues, nameRule, pickFocus, planIssues, testNames, until, writePlan } from './write.mjs';
 
 const see = (...t) => t.map((text) => ({ text }));
 const scenes = {
@@ -79,7 +79,7 @@ test('중심 화면: 목록에 없는 이름은 다시 고르게 한다', async 
 const play = async (reviews, look = { fixes: [], cannot: [] }, opt = {}) => {
   const dir = make({ '.work/review/review.json': {}, 'plan.json': opt.plan || { flows: [] } }), calls = [], waits = [], ok = { fixed: [], todo: [], questions: [], recapture: [], chapters: [] };
   const run = async (t, ...a) => { calls.push([t, ...a].join(' ')); if (t === 'review') writeFileSync(join(dir, '.work/review/review.json'), JSON.stringify({ ...ok, ...(reviews.shift() || {}) })); return { code: opt.fail === t ? 1 : 0, text: '✘ 문제 1' }; };
-  const ai = { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: ['a'] }), fillPlan: async () => { calls.push('FILL'); }, lookPlan: async () => { calls.push('LOOK'); return look; } };
+  const ai = { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: ['a'] }), fillPlan: async () => { calls.push('FILL'); }, lookPlan: async () => { calls.push('LOOK'); return Array.isArray(look) ? look.shift() : look; } };
   return { r: await auto(dir, { run, ai, log: () => {}, wait: async (s) => { waits.push(s); } }), calls, dir, waits };
 };
 
@@ -115,4 +115,29 @@ test('한 번에: 두 번 고쳐도 안 된 챕터도 빼고 다시 찍는다', 
   assert.deepEqual(json(dir, 'plan.json').flows[0].chapters.map((c) => c.name), ['둘째']);
   // 하나뿐인 챕터는 빼지 않고 알린다
   assert.ok(!(await play([stop], undefined, { plan: { flows: [{ id: 'main', chapters: [{ name: '첫째' }] }] } })).r.ok);
+});
+
+test('시험용 이름: 표시가 붙은 것만 후보로 보고, 그 글자만 바꾼다', () => {
+  assert.deepEqual(testNames('issue2705-staging-20261020 demo-pypi-qa-20261126 GHSA-2qrg-x229-3v8q CVE-2026-12345 commons-collections log4j-core 2026-12-17 npm-release 홍길동'), ['issue2705-staging-20261020', 'demo-pypi-qa-20261126']);
+  const [re, g, to] = nameRule('so0-maven', 'maven-main');
+  assert.equal('so0-maven so0-maven-proxy so0-maven'.replace(new RegExp(re, g), to), 'maven-main so0-maven-proxy maven-main');
+  const pool = ['a1-x', 'b2-y'], bad = (names) => nameIssues(names, pool, '본문 npm-main').join();
+  assert.equal(bad([{ from: 'a1-x', to: 'npm-release' }, { from: 'b2-y', to: 'npm-proxy' }]), '');
+  assert.match(bad([{ from: '홍길동', to: 'npm-release' }]), /후보에 없다/);
+  assert.match(bad([{ from: 'a1-x', to: 'npm-qa-20261126' }]), /시험 표시/);
+  assert.match(bad([{ from: 'a1-x', to: 'npm-release' }, { from: 'b2-y', to: 'npm-release' }]), /겹친다/);
+  assert.match(bad([{ from: 'a1-x', to: 'npm-main' }]), /겹친다/);
+});
+test('사진 검토: 시험용 이름을 가림 규칙에 더하고, 누를 곳에 쓰는 이름은 두며, 있던 규칙을 지킨다', async () => {
+  const dir = make({ '.work/shots/main/c0-1.png': 1 }); await writePlan(dir, async () => plan());
+  writeFileSync(join(dir, 'showcase.json'), JSON.stringify({ product: { name: 'Acme', url: 'https://example.org' }, mask: [['A', 'g', 'B']], sets: { 'main-1': { steps: [{ do: 'click', at: 'issue\\d+-used' }] } }, flows: [] }));
+  mkdirSync(join(dir, '.work/text/main-1'), { recursive: true }); writeFileSync(join(dir, '.work/text/main-1/01-start.txt'), 'qc3483-release-target\nissue77-used');
+  let prompt; const r = await lookPlan(dir, async (q) => { prompt = q.prompt; return { fixes: [], cannot: [], names: [{ from: 'qc3483-release-target', to: 'release-target' }] }; });
+  assert.ok(prompt.includes('qc3483-release-target') && !prompt.includes('issue77-used'));
+  assert.deepEqual(r.nameSets, ['main-1']); assert.deepEqual(json(dir, 'showcase.json').mask.map((m) => m[2]), ['B', 'release-target']);
+});
+test('한 번에: 시험용 이름을 바꾸면 다시 찍어 한 번 더 보고, 처음 본 문제는 남기지 않는다', async () => {
+  const { r, calls } = await play([], [{ fixes: [], cannot: ['시험용 이름이 보인다'], names: [{ from: 'qa-1-x', to: 'npm-main' }], nameSets: ['main-2'] }, { fixes: [], cannot: [], names: [] }]);
+  assert.ok(r.ok && calls.includes('capture main-2') && calls.filter((c) => c === 'LOOK').length === 2);
+  assert.deepEqual(r.renamed, [{ from: 'qa-1-x', to: 'npm-main' }]);
 });
