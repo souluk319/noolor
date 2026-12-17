@@ -225,3 +225,4 @@ test('시험용 이름 정리: 후보를 빠짐없이 정하게 하고, 정한 �
   assert.equal(n, 2); assert.equal(r.names.length, 2); assert.deepEqual(r.left, []); assert.deepEqual(r.nameSets, ['main-1']);
   writeFileSync(join(dir, '.work/text/main-1/01-start.txt'), 'maven-main\ntest-exclude@6.0.0'); assert.deepEqual((await sweepNames(dir, async () => { throw new Error('묻지 않아야 한다'); })).names, []);
 });
+test('시험용 이름: 숫자 없이 qc, fixture 만 붙은 것도 후보다', () => { assert.deepEqual(testPackages('pkg:npm/acme-qc-fixture@1.0.1 web-fixture@2.0.0 lodash-es@4.0.0'), ['acme-qc-fixture', 'web-fixture']); });

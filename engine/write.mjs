@@ -178,7 +178,7 @@ export const fillPlan = async (dir, ask = askClaude) => {
 
 // 다 만든 단계 사진을 보고 고친다. 바꾼 챕터 번호를 돌려준다
 // 시험하다 남긴 이름: 붙임표로 이은 이름 가운데 qa·poc·이슈 번호·날짜·긴 난수가 붙은 것만 후보로 본다. 공개 취약점 번호는 뺀다.
-const LEFT = /(^|[-_.])(qa|poc|tests?|testing|tmp|temp|dummy|staging|stg|e2e|demo|audit)([-_.]|$)|(^|[-_.])(issue|jira|bug|qc|[a-z]{1,2})-?\d+[-_.]|[-_.]\d{6,8}([-_.]|$)|-(0[1-9]|1[0-2])([0-2]\d|3[01])([-_.]|$)|[-_.](?=[a-f]*\d)[0-9a-f]{12,}([-_.]|$)/i;
+const LEFT = /(^|[-_.])(qa|qc|poc|fixtures?|tests?|testing|tmp|temp|dummy|staging|stg|e2e|demo|audit)([-_.]|$)|(^|[-_.])(issue|jira|bug|qc|[a-z]{1,2})-?\d+[-_.]|[-_.]\d{6,8}([-_.]|$)|-(0[1-9]|1[0-2])([0-2]\d|3[01])([-_.]|$)|[-_.](?=[a-f]*\d)[0-9a-f]{12,}([-_.]|$)/i;
 export const testNames = (text) => [...new Set([...text.matchAll(/(?<![\w@/.:-])[a-z][\w.]*(?:-[\w.]+)+(?![\w@/:-])/gi)].map((m) => m[0]))].filter((n) => LEFT.test(n) && !/^(cve|ghsa|sha\d*)-/i.test(n));
 // 긴 난수·날짜가 붙은 패키지 이름(pkg:npm/…@1.0.0)과, 시험 표시나 난수가 든 짧은 한 줄(시험용 정책 이름)도 후보다.
 // 공개 패키지(test-exclude)도 걸릴 수 있다. 바꿀지 둘지는 AI 가 하나씩 정한다
