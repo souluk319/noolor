@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path';
 import { findSensitive, hasFfmpeg, loadShowcase, say } from './lib.mjs';
 import { startServer } from './serve.mjs';
+import { checkNext } from './check-next.mjs';
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
@@ -20,10 +21,10 @@ const { chromium, firefox, webkit, devices } = await import('playwright');
 const all = [
   { name: 'chromium-desktop', type: chromium, ctx: { viewport: { width: 1440, height: 900 } } },
   { name: 'chromium-tablet', type: chromium, ctx: { viewport: { width: 820, height: 1180 }, hasTouch: true } },
-  { name: 'chromium-mobile', type: chromium, ctx: { ...devices['Pixel 7'] } },
+  { name: 'chromium-mobile', type: chromium, phone: true, ctx: { ...devices['Pixel 7'] } },
   { name: 'firefox-desktop', type: firefox, ctx: { viewport: { width: 1440, height: 900 } } },
   { name: 'webkit-desktop', type: webkit, ctx: { viewport: { width: 1440, height: 900 } } },
-  { name: 'webkit-iphone', type: webkit, ctx: { ...devices['iPhone 14'] } },
+  { name: 'webkit-iphone', type: webkit, phone: true, ctx: { ...devices['iPhone 14'] } },
 ];
 const targets = flags.has('--quick') ? all.slice(0, 1) : all;
 
@@ -118,13 +119,25 @@ for (const t of targets) {
   const r = { errors: [] };
   try {
     const ctx = await browser.newContext(t.ctx);
+    const open = async (p) => {
+      // 컴퓨터가 바쁠 때 첫 열기가 늦는 일이 있어 한 번은 다시 연다
+      await p.goto(url, { waitUntil: 'networkidle' }).catch(() => p.goto(url, { waitUntil: 'load', timeout: 60000 }));
+      await p.waitForFunction(() => { const ps = [...document.querySelectorAll('.ipd-player')]; return ps.length && ps.every((e) => e.__ipd && e.__ipd.current); }, null, { timeout: 15000 });
+    };
     const page = await ctx.newPage();
     page.on('pageerror', (e) => r.errors.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error') r.errors.push('console: ' + m.text().slice(0, 160)); });
-    // 컴퓨터가 바쁠 때 첫 열기가 늦는 일이 있어 한 번은 다시 연다
-    await page.goto(url, { waitUntil: 'networkidle' }).catch(() => page.goto(url, { waitUntil: 'load', timeout: 60000 }));
-    await page.waitForFunction(() => { const ps = [...document.querySelectorAll('.ipd-player')]; return ps.length && ps.every((e) => e.__ipd && e.__ipd.current); }, null, { timeout: 15000 });
+    await open(page);
     Object.assign(r, await page.evaluate(inPage, t.name === 'chromium-desktop'));
+
+    // 휴대폰: 모든 정지 화면에서 '다음' 버튼의 가운데를 실제로 눌러, 가려지지 않았고 맞는 단계로 가는지 본다.
+    // 첫 버튼부터 가려지면 아래 재생 점검이 멈추므로 먼저, 새 탭에서 한다(아래 점검의 상태를 바꾸지 않게)
+    if (t.phone) {
+      const tab = await ctx.newPage();
+      await open(tab);
+      r.next = await checkNext(tab);
+      await tab.close();
+    }
 
     // 실제로 눌러서 한 구간을 재생한다: 챕터 고르기 → 시작 → 말풍선 → 영상이 끝나고 다음으로
     const player = page.locator('.ipd-player').first();
@@ -163,12 +176,15 @@ for (const t of targets) {
   }
   await browser.close();
   report.browsers[t.name] = r;
-  const n = (r.bad || []).length + r.errors.length + (r.brokenImages || []).length + ((r.overflowX || 0) > 0 ? 1 : 0);
+  const n = (r.bad || []).length + r.errors.length + (r.brokenImages || []).length + ((r.overflowX || 0) > 0 ? 1 : 0) + (r.next?.bad.length || 0);
   problems += n;
-  say(`${n ? '✘' : '✔'} ${t.name}: 단계 ${r.steps ?? '-'} (정지 ${r.images ?? '-'}, 영상 ${r.videos ?? '-'}) · 문제 ${(r.bad || []).length} · 오류 ${r.errors.length} · 깨진 그림 ${(r.brokenImages || []).length} · 가로 넘침 ${r.overflowX ?? '-'}px · 영상 진행 ${r.playthrough?.videoMs != null ? r.playthrough.videoMs + 'ms' : '-'}`);
+  say(`${n ? '✘' : '✔'} ${t.name}: 단계 ${r.steps ?? '-'} (정지 ${r.images ?? '-'}, 영상 ${r.videos ?? '-'}) · 문제 ${(r.bad || []).length} · 오류 ${r.errors.length} · 깨진 그림 ${(r.brokenImages || []).length} · 가로 넘침 ${r.overflowX ?? '-'}px · 영상 진행 ${r.playthrough?.videoMs != null ? r.playthrough.videoMs + 'ms' : '-'}${r.next ? ` · '다음' 버튼 ${r.next.clicks}회 누름, 문제 ${r.next.bad.length}` : ''}`);
   for (const b of (r.bad || []).slice(0, 15)) say('    ·', b);
+  for (const b of (r.next?.bad || []).slice(0, 15)) say('    ·', b);
   for (const b of r.errors.slice(0, 6)) say('    !', b);
 }
+
+if (flags.has('--quick')) report.notChecked.push("휴대폰에서 '다음' 버튼을 실제로 눌러 보기(--quick 은 크롬 큰 화면만 본다)");
 
 // 페이지에 없는 주제: 점검은 페이지에 있는 재생기만 열므로, showcase.json 의 주제가 빠지면 그 주제는 통째로 확인되지 않는다
 const ranFlows = Object.values(report.browsers).find((b) => b.flows)?.flows;
