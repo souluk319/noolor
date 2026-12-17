@@ -3,7 +3,7 @@
 //   plan.json 이 없으면(또는 --new) 점수가 높은 이야기로 뼈대를 만든다. 문구를 채우고 다시 부르면 showcase.json 에 적는다
 // 선택자, 찍는 순서, 가리킬 자리, 말풍선 방향, 확대, 줄 나누기는 여기서 정한다. 에이전트는 무엇을 왜 보여 줄지와 문구만 정한다
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadShowcase, readRaw, saveShowcase, say } from './lib.mjs';
@@ -157,7 +157,7 @@ export const draft = (dirArg, { fresh = false, replace = false } = {}) => {
   const scenes = read(file);
   if (fresh || !existsSync(planFile)) {
     if (!scenes.stories.length) throw new Error('이야기로 쓸 장면이 없습니다');
-    if (existsSync(planFile)) cpSync(planFile, join(sc.work, `plan-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`));
+    if (existsSync(planFile)) copyFileSync(planFile, join(sc.work, `plan-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`));
     writeFileSync(planFile, JSON.stringify(skeleton(sc, scenes), null, 2) + '\n');
     return { planFile, made: 'plan' };
   }
@@ -167,7 +167,7 @@ export const draft = (dirArg, { fresh = false, replace = false } = {}) => {
   // 사람이 에디터에서 고친 주제는 덮어쓰지 않는다
   const touched = (raw.flows || []).filter((f) => out.flows.some((n) => n.id === f.id) && before.flows[f.id] !== hash(f)).map((f) => f.id);
   if (touched.length && !replace) throw new Error(`주제 ${touched.join(', ')} 은(는) 초안을 만든 뒤에 고친 것이 있어 덮어쓰지 않습니다. 그래도 새로 만들려면 replace 를 주세요(지금 것은 작업 폴더에 남깁니다)`);
-  if (touched.length) cpSync(sc.file, join(sc.work, `showcase-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`));
+  if (touched.length) copyFileSync(sc.file, join(sc.work, `showcase-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`));
   raw.sets = { ...Object.fromEntries(Object.entries(raw.sets || {}).filter(([k]) => !before.sets.includes(k))), ...out.sets };
   raw.flows = [...(raw.flows || []).filter((f) => !before.flows[f.id] && !out.flows.some((n) => n.id === f.id)), ...out.flows];
   if (plan.audience) raw.product.audience = plan.audience;
