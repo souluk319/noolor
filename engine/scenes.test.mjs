@@ -150,3 +150,8 @@ test('실제로 찍힌 자리가 있으면 말풍선을 그 자리에 맞춘다'
   const low = at((set, shot, key) => (key === 'press' ? null : { x: 0.4, y: 0.86, w: 0.2, h: 0.03 })), was = at();
   assert.equal(low.length, was.length); assert.ok(low.filter((s) => !s.press).every((s) => s.dir !== 'bottom'));   // 맨 아래로 밀리면 아래에 붙이지 않는다
 });
+
+test('점검에서 걸린 쪽은 피해서 말풍선을 놓는다', () => {
+  const steps = (avoid) => compile({ base: 'http://x.test/app' }, scenes, plan(), undefined, avoid).flows[0].chapters[0].steps, was = steps()[0].dir;
+  const now = steps({ 'main-1:1': [was] }); assert.notEqual(now[0].dir, was); assert.equal(now[1].dir, steps()[1].dir);
+});
