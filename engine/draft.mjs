@@ -35,6 +35,12 @@ export const wrap = (text, want = 16) => {
   return best ? best.lines.map((l) => l.join(' ')).join('\n') : text;
 };
 
+// 줄이 촘촘한 표에서는 위아래로 띄운 점이 옆줄에 올라가 다른 줄을 가리키는 것처럼 보인다
+const crowded = (box, dir, texts) => {
+  if (dir !== 'top' && dir !== 'bottom') return false;
+  const py = dir === 'top' ? box.y - 0.026 : box.y + box.h + 0.026;
+  return texts.some(([x, y, w, h]) => (y + h <= box.y + 0.004 || y >= box.y + box.h - 0.004) && py >= y - 0.004 && py <= y + h + 0.004 && x < box.x + box.w && x + w > box.x);
+};
 // 말풍선이 붙을 쪽: 화면 안에 들어가고, 짚는 글자와 같이 짚을 다른 자리를 덜 덮는 쪽
 export const sideOf = (box, others = [], texts = []) => {
   const W = 0.22, H = 0.2, gap = 0.03, cx = box.x + box.w / 2, cy = box.y + box.h / 2;
@@ -44,7 +50,7 @@ export const sideOf = (box, others = [], texts = []) => {
   ['right', 'bottom', 'left', 'top'].forEach((d, i) => {
     const [x, y] = rects[d], main = d === 'right' || d === 'left';
     const out = Math.max(0, -x, x + W - 1) * (main ? 10 : 2) + Math.max(0, -y, y + H - 1) * (main ? 2 : 10);
-    const cost = out * 10 + others.reduce((a, b) => a + over(x, y, b), 0) * 20 + texts.reduce((a, [bx, by, w, h]) => a + over(x, y, { x: bx, y: by, w, h }), 0) * 8 + i * 0.02;
+    const cost = out * 10 + others.reduce((a, b) => a + over(x, y, b), 0) * 20 + texts.reduce((a, [bx, by, w, h]) => a + over(x, y, { x: bx, y: by, w, h }), 0) * 8 + i * 0.02 + (crowded(box, d, texts) ? 1 : 0);
     if (cost < low) { low = cost; best = d; }
   });
   return best;
@@ -52,10 +58,8 @@ export const sideOf = (box, others = [], texts = []) => {
 const ANCHOR = { right: ['r', 0.014, 0], left: ['l', -0.014, 0], bottom: ['b', 0, 0.026], top: ['t', 0, -0.026] };
 export const pointAt = (key, box, dir, texts = []) => {
   let [edge, dx, dy] = ANCHOR[dir];
-  // 줄이 촘촘한 표에서는 띄운 점이 옆줄에 올라가 다른 줄을 가리키는 것처럼 보인다. 그러면 띄우지 않고 그 줄의 가장자리에 붙인다
-  const px = (edge === 'r' ? box.x + box.w : edge === 'l' ? box.x : box.x + box.w / 2) + dx, py = (edge === 't' ? box.y : edge === 'b' ? box.y + box.h : box.y + box.h / 2) + dy;
-  const near = (y, h) => py >= y - 0.004 && py <= y + h + 0.004, row = ([x, y, w, h]) => y + h <= box.y + 0.004 || y >= box.y + box.h - 0.004 ? near(y, h) && x < box.x + box.w && x + w > box.x : false;
-  if (dy && texts.some(row)) dy = dy > 0 ? -0.004 : 0.004;
+  // 옆에 붙일 수 없어 위아래로 온 경우: 띄우지 않고 그 줄의 가장자리에 붙인다
+  if (dy && crowded(box, dir, texts)) dy = dy > 0 ? -0.004 : 0.004;
   // 화면 끝에 닿으면 안쪽으로 들인다
   const x = (edge === 'r' ? box.x + box.w : edge === 'l' ? box.x : box.x + box.w / 2) + dx, y = (edge === 't' ? box.y : edge === 'b' ? box.y + box.h : box.y + box.h / 2) + dy;
   const inX = Math.min(0.98, Math.max(0.02, x)) - x, inY = Math.min(0.95, Math.max(0.05, y)) - y;
