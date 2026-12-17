@@ -212,6 +212,13 @@ export const personIssues = (people, text, used, product = '') => people.flatMap
   ...(people.some((x, k) => k < i && x.from === v.from) ? [`people 의 '${v.from}' 이(가) 두 번 있다`] : []),
 ]);
 
+// 사진에서 뒤가 잘린 이름('native-2590-2026…')은 화면 글자에서 온전한 이름을 찾아 쓴다. 여럿이면 저마다 다른 예시 이름을 붙인다
+export const fullNames = (names, text) => names.flatMap((v) => {
+  const cut = v.from.match(/^(?:.*\/)?([\w.-]{6,}?)(?:\.{2,}|…)$/); if (!cut) return [v];
+  const all = [...new Set([...text.matchAll(new RegExp(`(?<![\\w-])${cut[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\w.-]*`, 'g'))].map((m) => m[0].replace(/\.+$/, '')))].slice(0, 6);
+  return all.length ? all.map((from, i) => ({ from, to: i ? `${v.to}-${'bcdefg'[i - 1]}` : v.to })) : [v];
+});
+
 export const lookPlan = async (dir, ask = askClaude) => {
   const { sc, scenes, file } = open(dir), plan = read(file), f = plan.flows[0], cwd = join(sc.work, 'shots', f.id);
   const shots = []; f.chapters.forEach((c, i) => { let n = 1; for (const s of c.steps) { shots.push([i, `c${i}-${n}.png`, s.say]); n += s.look != null ? 1 : 2; for (const v of s.see || []) { shots.push([i, `c${i}-${n}.png`, v.say]); n++; } } });
@@ -223,12 +230,12 @@ export const lookPlan = async (dir, ask = askClaude) => {
   const used = shape(JSON.stringify([sc.cfg.sets, f])), made = (sc.cfg.mask || []).map((m) => m[2]);
   const pool = [testPackages, testLines, testNames].flatMap((f) => f(texts.join('\n'))).filter((n, i, a) => a.indexOf(n) === i).filter((n) => !used.includes(shape(n)) && !made.includes(n)).slice(0, 60);
   const r = await until(ask, { cwd, system: RULES, schema: obj({ fixes: arr(obj({ chapter: N, problem: S, chapterNow: obj(CHAPTER) })), cannot: arr(S), retake: arr(obj({ chapter: N, problem: S })), names: arr(obj({ from: S, to: S })), people: arr(obj({ from: S, to: S })) }), prompt: `${about(sc)}\n\n다 만든 데모의 단계 사진이다. 전부 열어 처음 온 방문자의 눈으로 본다. 말풍선의 말과 가리키는 곳이 어긋나거나, 앞뒤가 이어지지 않거나, 화면에 없는 말을 하거나, 무슨 뜻인지 모를 말이 있으면 그 챕터를 고친다. 괜찮으면 fixes 를 비운다. 취향만의 차이로 고치지 않는다.\n- chapter 는 0부터 센 번호다. chapterNow 에는 고친 챕터 전체를 적고 use 는 바꾸지 않는다\n- 문구로 고칠 수 없는 문제(화면이 비었다, 시험 환경 표시가 보인다)는 cannot 에 사진 이름과 함께 적는다
-- 제품이 잠시 작업 중이라 눈에 띄게 떠 있는 것(동기화 대기 띠, 불러오는 중)은 cannot 이 아니라 retake 에 챕터와 함께 적는다. 잠시 뒤 다시 찍는다
-${pool.length ? `- 시험하다 남긴 이름은 names 로 바꾼다. 아래 후보 가운데 시험용으로 보이는 것을 모두 골라 실제 업무에서 쓸 법한 예시 이름(to)을 짝짓는다. 종류를 알 수 있는 말(npm, maven, proxy 등)은 살린다. 사람이나 회사 이름을 지어 넣지 않는다. 진짜 이름으로 보이면 두고, names 로 바꾼 것은 cannot 에 적지 않는다. 사진에는 뒤가 잘려 보일 수 있다. 빈칸이 든 이름은 같은 말(한국어나 영어)의 짧은 이름으로 바꾼다. 후보에 없어도 사진에 시험용 이름이 보이면 온전한 이름을 화면 글자 그대로 적는다(주소라면 마지막 이름만). 후보: ${pool.map((n) => `'${n}'`).join(', ')}` : '- 시험하다 남긴 이름이 보이면 온전한 이름을 화면 글자 그대로 from 에, 실제 업무에서 쓸 법한 소문자 예시 이름을 to 에 적어 names 로 바꾼다. 널리 쓰이는 공개 패키지 이름은 두고, 없으면 names 를 비운다'}
+- 제품이 잠시 작업 중이라 본문 위에 크게 떠 있는 띠나 내용을 가리는 불러오는 중 표시는 cannot 이 아니라 retake 에 챕터와 함께 적는다. 잠시 뒤 다시 찍는다. 상태 글자 한 줄이나 잠시 흐려진 버튼('동기화 중')은 살아 있는 제품의 평범한 모습이니 적지 않는다
+${pool.length ? `- 시험하다 남긴 이름은 names 로 바꾼다. 아래 후보 가운데 시험용으로 보이는 것을 모두 골라 실제 업무에서 쓸 법한 예시 이름(to)을 짝짓는다. 종류를 알 수 있는 말(npm, maven, proxy 등)은 살린다. 사람이나 회사 이름을 지어 넣지 않는다. 진짜 이름으로 보이면 두고, names 로 바꾼 것은 cannot 에 적지 않는다. 사진에는 뒤가 잘려 보일 수 있다. 빈칸이 든 이름은 같은 말(한국어나 영어)의 짧은 이름으로 바꾼다. 후보에 없어도 사진에 시험용 이름이 보이면 온전한 이름을 화면 글자 그대로 적는다(주소라면 마지막 이름만, 뒤가 잘려 보이면 보이는 데까지 적고 … 를 붙인다). 후보: ${pool.map((n) => `'${n}'`).join(', ')}` : '- 시험하다 남긴 이름이 보이면 이름을 화면 글자 그대로(뒤가 잘려 보이면 보이는 데까지 적고 … 를 붙여) from 에, 실제 업무에서 쓸 법한 소문자 예시 이름을 to 에 적어 names 로 바꾼다. 널리 쓰이는 공개 패키지 이름은 두고, 없으면 names 를 비운다'}
 - 사용자가 시험 삼아 적은 글이나 거친 말(메모, 사유)이 보이면 그 한 줄을 화면 글자 그대로 from 에, 같은 뜻의 단정하고 짧은 말(숫자와 문장 부호 없이)을 to 에 적어 names 로 바꾼다. 제품이 쓰는 메뉴, 제목, 상태, 숫자는 바꾸지 않는다
 - 사람 이름, 로그인 계정과 다른 사용자의 계정 이름, 고객사 이름은 people 로 바꾼다. 프로필 칸, 요청자·담당자·작성자 열을 빠짐없이 본다. from 은 화면 글자 그대로, to 는 demo 나 데모로 시작하는 예시 이름이다(Demo Admin, demo-user, 데모 고객사). 서로 다른 사람은 다른 예시 이름을 쓴다. admin 같은 역할 이름, 이 제품의 이름, 공개된 패키지와 그 제작사 이름은 두고, people 로 바꾼 것과 그 프로필 그림의 머리글자는 함께 바뀌므로 cannot 에 적지 않는다
 - ${masked} 은(는) 일부러 바꿔 놓은 글자이니 문제가 아니다. 재생기의 버튼과 말풍선이 화면 한쪽을 덮는 것도 문제가 아니다\n\n사진과 문구:\n${have.map(([i, p, t]) => `- 챕터 ${i} · ${p} · "${flat(t)}"`).join('\n')}\n\n지금 챕터:\n${JSON.stringify(now)}\n\n고를 수 있는 글자:\n${now.map((c) => unitText(unitOf(scenes, c.use))).join('\n\n')}` },
-    (x) => [...nameIssues(x.names || [], pool, texts.join('\n'), used), ...(x.retake || []).flatMap((v) => (now[v.chapter] ? [] : [`chapter ${v.chapter} 은(는) 없다`])), ...personIssues(x.people || [], texts.join('\n'), used, sc.cfg.product.name), ...x.fixes.flatMap((v) => (!now[v.chapter] ? [`chapter ${v.chapter} 은(는) 없다`] : v.chapterNow.use !== now[v.chapter].use ? [`챕터 ${v.chapter} 의 use 는 ${now[v.chapter].use} 로 둔다`] : chapterIssues(scenes, v.chapterNow, `챕터 ${v.chapter}`)))]);
+    (x) => [...nameIssues(x.names = fullNames(x.names || [], texts.join('\n')), pool, texts.join('\n'), used), ...(x.retake || []).flatMap((v) => (now[v.chapter] ? [] : [`chapter ${v.chapter} 은(는) 없다`])), ...personIssues(x.people || [], texts.join('\n'), used, sc.cfg.product.name), ...x.fixes.flatMap((v) => (!now[v.chapter] ? [`chapter ${v.chapter} 은(는) 없다`] : v.chapterNow.use !== now[v.chapter].use ? [`챕터 ${v.chapter} 의 use 는 ${now[v.chapter].use} 로 둔다`] : chapterIssues(scenes, v.chapterNow, `챕터 ${v.chapter}`)))]);
   const fixes = r.fixes.filter((v) => JSON.stringify(toChapter(scenes, v.chapterNow)) !== JSON.stringify(f.chapters[v.chapter]));
   for (const v of fixes) f.chapters[v.chapter] = toChapter(scenes, v.chapterNow);
   if (fixes.length) save(sc, file, plan);

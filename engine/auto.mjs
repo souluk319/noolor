@@ -27,7 +27,7 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
   }
   if (at <= 2) { note(`이야기를 고르고 문구를 쓴다`); note(`챕터: ${(await ai.writePlan(dirArg)).chapters.join(', ')}`); }
   await must('draft'); if (at <= 2) await must('theme', '--apply');
-  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = 0, fails = 0, waited = false;
+  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = 0, fails = 0, waited = 0;
   // 실패만 센다. 가릴 것을 더했거나 문구를 고쳐 다시 찍는 것은 실패가 아니다. 어떤 경우에도 열여섯 바퀴를 넘지 않는다
   for (let i = 1; i <= 16 && !ok; i++) {
     note(`찍는다${sets.length ? ` (${sets.join(', ')} 만)` : ''}`); await must('capture', ...sets);
@@ -60,9 +60,9 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
       // 고친 것이 있으면 고친 결과를 다시 본다. 보는 것은 세 번까지다
       looks++;
       if (names.length) { renamed.push(...names); note(`화면의 이름을 예시 이름으로 바꿨다: ${names.map((v) => `${v.from} → ${v.to}`).join(', ')}`); }
-      // 제품이 잠시 작업 중이면 한 번만 기다렸다 다시 찍는다. 그래도 그대로면 사람에게 알린다
-      const pause = again.length > 0 && !waited && looks < 3; if (!pause) seen.push(...again.map((x) => `사진에서 본 것: ${x.set} ${x.problem}`));
-      if (pause) { waited = true; note(`제품이 잠시 작업 중이라 120초 뒤 다시 찍는다: ${again.map((x) => x.set).join(', ')}`); await wait(120); }
+      // 제품이 잠시 작업 중이면 기다렸다 다시 찍는다(두 번까지, 두 번째는 더 길게). 그래도 그대로면 사람에게 알린다
+      const pause = again.length > 0 && waited < 2 && looks < 3; if (!pause) seen.push(...again.map((x) => `사진에서 본 것: ${x.set} ${x.problem}`));
+      if (pause) { const s = [120, 300][waited++]; note(`제품이 잠시 작업 중이라 ${s}초 뒤 다시 찍는다: ${again.map((x) => x.set).join(', ')}`); await wait(s); }
       if (r.fixes.length || names.length || pause) { r.fixes.forEach((x) => note(`고침: ${x.set} ${x.problem}`)); sets = [...new Set([...r.fixes.map((x) => x.set), ...(r.nameSets || []), ...(pause ? again.map((x) => x.set) : [])])].sort(); stale = true; await must('draft'); continue; }
     }
     ok = true;

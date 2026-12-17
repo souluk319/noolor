@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { auto } from './auto.mjs';
-import { fillPlan, initialRule, lookPlan, nameIssues, nameRule, personIssues, pickFocus, planIssues, testLines, testNames, testPackages, until, writePlan } from './write.mjs';
+import { fillPlan, initialRule, lookPlan, nameIssues, nameRule, personIssues, pickFocus, planIssues, testLines, fullNames, testNames, testPackages, until, writePlan } from './write.mjs';
 
 const see = (...t) => t.map((text) => ({ text }));
 const scenes = {
@@ -187,10 +187,10 @@ test('한 번에: 점검에 걸린 말풍선은 다른 쪽에 놓고 다시 점�
   const r = await auto(dir, { run, log: () => {}, wait: async () => {}, ai: { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: [] }), fillPlan: async () => {}, lookPlan: async () => ({ fixes: [], cannot: [] }) } });
   assert.ok(r.ok); assert.deepEqual(calls.slice(-5), ['check', 'draft --place --avoid=main-1:2:bottom', 'build', 'check', 'shots main']);
 });
-test('한 번에: 제품이 잠시 작업 중이면 한 번 기다렸다 다시 찍고, 그래도 그대로면 알린다', async () => {
+test('한 번에: 제품이 잠시 작업 중이면 두 번까지 기다렸다 다시 찍고, 그래도 그대로면 알린다', async () => {
   const busy = { fixes: [], cannot: [], retake: [{ set: 'main-1', problem: '동기화 대기 띠' }] }, good = { fixes: [], cannot: [] };
   const a = await play([], [busy, good]); assert.ok(a.r.ok && a.calls.includes('capture main-1')); assert.deepEqual(a.waits, [120]);
-  const b = await play([], [busy, busy]); assert.ok(!b.r.ok && /동기화 대기 띠/.test(b.r.left[0])); assert.deepEqual(b.waits, [120]);
+  const b = await play([], [busy, busy, busy]); assert.ok(!b.r.ok && /동기화 대기 띠/.test(b.r.left[0])); assert.deepEqual(b.waits, [120, 300]);
 });
 test('시험용 이름: 후보에 없어도 화면에 그대로 있으면 받고, 누를 곳에 쓰이면 받지 않는다', () => {
   const ask = (from, used = '') => nameIssues([{ from, to: 'web-image' }], [], 'library/native-2590 gs-eicar-rust@1.0.0', used).join();
@@ -200,4 +200,9 @@ test('시험 삼아 적은 한 줄은 그 줄 전체일 때만 단정한 말로 
   const ask = (from, to, used = '') => nameIssues([{ from, to }], [], '보완 대기 중\n요청사유가 성의없음.\n정책 위반 413건', used).join();
   assert.equal(ask('요청사유가 성의없음.', '요청 사유 보완 필요'), ''); assert.match(ask('사유가 성의없음', '사유 보완'), /화면에도 없/); assert.match(ask('요청사유가 성의없음.', '보완 3건'), /짧은 이름/);
   assert.equal('요청사유가 성의없음.'.replace(new RegExp(nameRule('요청사유가 성의없음.', '')[0], 'g'), '요청 사유 보완 필요'), '요청 사유 보완 필요');
+});
+test('뒤가 잘린 이름은 화면 글자에서 온전한 이름을 찾아 바꾼다', () => {
+  const text = 'library/alpine-2590-20261019-a1@sha256:ab\nlibrary/alpine-2590-20261019-b2\nlibrary/native-2590', cut = (from) => fullNames([{ from, to: 'web-image' }], text);
+  assert.deepEqual(cut('library/alpine-2590-20261019…'), [{ from: 'alpine-2590-20261019-a1', to: 'web-image' }, { from: 'alpine-2590-20261019-b2', to: 'web-image-b' }]);
+  assert.deepEqual(cut('native-2...'), [{ from: 'native-2590', to: 'web-image' }]); assert.equal(cut('없는-이름-1…')[0].from, '없는-이름-1…'); assert.equal(cut('native-2590')[0].from, 'native-2590');
 });
