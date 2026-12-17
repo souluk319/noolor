@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { auto } from './auto.mjs';
-import { fillPlan, lookPlan, nameIssues, nameRule, personIssues, pickFocus, planIssues, testNames, until, writePlan } from './write.mjs';
+import { fillPlan, initialRule, lookPlan, nameIssues, nameRule, personIssues, pickFocus, planIssues, testNames, until, writePlan } from './write.mjs';
 
 const see = (...t) => t.map((text) => ({ text }));
 const scenes = {
@@ -157,4 +157,12 @@ test('사진 검토: AI 가 놓친 로그인 계정 아이디도 바꾼다', asy
   mkdirSync(join(dir, '.work/text/main-1'), { recursive: true }); writeFileSync(join(dir, '.work/text/main-1/01-start.txt'), '@hong-id');
   const r = await lookPlan(dir, async () => ({ fixes: [], cannot: [], names: [], people: [] }));
   assert.deepEqual(r.names, [{ from: 'hong-id', to: 'demo-user' }]); assert.equal('@hong-id'.replace(new RegExp(json(dir, 'showcase.json').mask[0][0], 'g'), 'demo-user'), '@demo-user');
+});
+
+test('시험용 이름: 짧은 날짜와 긴 난수가 붙은 것도 후보다', () => {
+  assert.deepEqual(testNames('oci-fresh-1013-p ocp-images-0d15b4950bdaecbea698eb1b utf-8 server-8080 jackson-databind base-2024 feature-facade'), ['oci-fresh-1013-p', 'ocp-images-0d15b4950bdaecbea698eb1b']);
+});
+test('프로필 머리글자: 이름 바로 윗줄에 따로 선 것만 바꾼다', () => {
+  assert.deepEqual(initialRule('K7k-Admin', 'Demo Admin', '로그\nKA\nK7k-Admin\n@id'), ['^\\s*KA\\s*$', 'g', 'DA']);
+  assert.equal(initialRule('K7k-Admin', 'Demo Admin', '로그\n전체\nK7k-Admin'), null); assert.equal(initialRule('hong-id', 'demo-user', '@hong-id'), null);
 });
