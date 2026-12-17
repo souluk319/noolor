@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { auto } from './auto.mjs';
-import { fillPlan, initialRule, lookPlan, nameIssues, nameRule, personIssues, pickFocus, planIssues, testNames, until, writePlan } from './write.mjs';
+import { fillPlan, initialRule, lookPlan, nameIssues, nameRule, personIssues, pickFocus, planIssues, testLines, testNames, testPackages, until, writePlan } from './write.mjs';
 
 const see = (...t) => t.map((text) => ({ text }));
 const scenes = {
@@ -85,7 +85,7 @@ const play = async (reviews, look = { fixes: [], cannot: [] }, opt = {}) => {
 
 test('한 번에: 문제가 없으면 한 바퀴로 끝난다', async () => {
   const { r, calls } = await play([]);
-  assert.deepEqual(calls, ['explore', 'scenes --focus=가', 'draft', 'theme --apply', 'capture', 'review --apply', 'build', 'shots main', 'LOOK', 'check']); assert.ok(r.ok);
+  assert.deepEqual(calls, ['explore', 'scenes --focus=가', 'draft', 'theme --apply', 'capture', 'review --apply', 'draft --place', 'build', 'shots main', 'LOOK', 'check']); assert.ok(r.ok);
 });
 test('한 번에: 바뀐 챕터만 문구를 쓰고 그 세트만 다시 찍는다', async () => {
   const { r, calls } = await play([{ recapture: ['main-2'], chapters: [{ refill: true }] }]);
@@ -169,4 +169,14 @@ test('프로필 머리글자: 이름 바로 윗줄에 따로 선 것만 바꾼�
 test('한 번에: 늦게 생긴 첫 문제는 짧게 기다린다', async () => {
   const { r, waits } = await play([{ recapture: ['main-1'] }, { recapture: ['main-1'], todo: ['로딩'] }]);
   assert.ok(r.ok); assert.deepEqual(waits, [30]);
+});
+test('한 번에: 가릴 것 때문에 다시 찍은 것은 실패로 세지 않는다', async () => {
+  const mask = { recapture: ['main-1'], chapters: [] }, bad = { ...mask, todo: ['자리'], chapters: [{ flow: 'main', index: 0, set: 'main-1', name: '첫째' }] };
+  const { r, dir } = await play([mask, mask, bad, bad, bad], undefined, { plan: { flows: [{ id: 'main', chapters: [{ name: '첫째' }, { name: '둘째' }] }] } });
+  assert.ok(r.ok); assert.equal(json(dir, 'plan.json').flows[0].chapters.length, 2);   // 핵심 챕터를 섣불리 빼지 않는다
+});
+test('시험용 이름: 난수가 붙은 패키지와 시험 표시가 든 한 줄', () => {
+  assert.deepEqual(testPackages('pkg:npm/acme-qc-0272ee3e-1bf77df64bb1@1.0.0 test-exclude@6.0.0 @babel/preset-env@8.0.7 commons-collections@3.2.1'), ['acme-qc-0272ee3e-1bf77df64bb1']);
+  assert.deepEqual(testLines('Acme QC 0272ee3e · npm test only\ndefault-block-critical\n정책 위반 413건\nsha256 a8560b36e8b8\nOSV 취약점 확인'), ['Acme QC 0272ee3e · npm test only']);
+  assert.equal(nameIssues([{ from: 'Acme QC 1', to: '외부 패키지 차단' }], ['Acme QC 1'], '').join(), ''); assert.match(nameIssues([{ from: 'Acme QC 1', to: 'Acme QC' }], ['Acme QC 1'], '').join(), /시험 표시/);
 });

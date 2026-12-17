@@ -27,22 +27,25 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
   }
   if (at <= 2) { note(`이야기를 고르고 문구를 쓴다`); note(`챕터: ${(await ai.writePlan(dirArg)).chapters.join(', ')}`); }
   await must('draft'); if (at <= 2) await must('theme', '--apply');
-  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = 0, waits = 0;
-  for (let i = 1; i <= rounds && !ok; i++) {
+  let sets = [], ok = false, review = null, looks = 0, seen = [], stale = false, dropped = 0, fails = 0;
+  // 실패만 센다. 가릴 것을 더했거나 문구를 고쳐 다시 찍는 것은 실패가 아니다. 어떤 경우에도 열여섯 바퀴를 넘지 않는다
+  for (let i = 1; i <= 16 && !ok; i++) {
     note(`찍는다${sets.length ? ` (${sets.join(', ')} 만)` : ''}`); await must('capture', ...sets);
     await must('review', '--apply'); review = JSON.parse(readFileSync(join(sc.work, 'review', 'review.json'), 'utf8'));
     review.fixed.forEach((x) => note(`고침: ${x}`));
     sets = review.recapture;
     const stuck = review.chapters.filter((c) => c.stop);
     if (sets.length || stuck.length) {
+      if (review.todo.length) fails++;
+      const over = fails >= rounds || stuck.length > 0 || i === 16;
       // 제품이 잠시 바쁜 것(동기화, 느린 조회)일 수 있다. 연달아 찍지 않고 점점 길게 기다린다. 가릴 것만 바뀐 경우는 기다리지 않는다
-      if (review.todo.length && i < rounds && !stuck.length) { const s = [30, 120, 240][Math.min(waits++, 2)]; note(`제품이 잠시 바쁠 수 있어 ${s}초 기다린다`); await wait(s); }
+      if (review.todo.length && !over) { const s = [30, 120, 240][Math.min(fails, 3) - 1]; note(`제품이 잠시 바쁠 수 있어 ${s}초 기다린다`); await wait(s); }
       if (review.chapters.some((c) => c.refill)) { note('바뀐 장면의 문구를 쓴다'); await ai.fillPlan(dirArg); await must('draft'); }
-      if (i === rounds || stuck.length) {
+      if (over) {
         // 끝내 안 되는 챕터는 빼고, 되는 챕터만으로 완성본을 낸다
         const bad = stuck.length ? stuck : review.chapters.filter((c) => sets.includes(c.set)), file = join(sc.dir, 'plan.json'), plan = JSON.parse(readFileSync(file, 'utf8')), f = plan.flows.find((x) => x.id === bad[0]?.flow);
         if (dropped > 1 || !bad.length || !f || bad.length >= f.chapters.length) { left.push(`찍히지 않는 챕터가 남았다: ${bad.map((c) => c.name || c.set).join(', ') || sets.join(', ')}`); break; }
-        dropped++; rounds = i + 3; sets = [];
+        dropped++; fails = 0; sets = [];
         // 뒤 챕터의 번호가 당겨진다. 뺀 챕터의 실패 기록이 그 번호를 물려받은 챕터로 넘어가지 않게 비운다
         writeFileSync(join(sc.work, 'review', 'state.json'), '{}');
         copyFileSync(file, join(sc.work, `plan-뺀챕터${dropped || ''}.json`)); f.chapters = f.chapters.filter((_, k) => !bad.some((c) => c.index === k)); writeFileSync(file, JSON.stringify(plan, null, 2) + '\n');
@@ -50,14 +53,14 @@ export const auto = async (dirArg, { from = 'explore', focus = null, rounds = 4,
       }
       continue;
     }
-    await must('build');
+    await must('draft', '--place'); await must('build');   // 말풍선을 실제로 찍힌 자리에 맞춘다
     if (looks < 2) {
       await must('shots', 'main'); stale = false; note('방문자 눈으로 사진을 본다');
       const r = await ai.lookPlan(dirArg), names = r.names || []; seen = r.cannot.map((x) => `사진에서 본 것: ${x}`);
       // 이름을 바꿨으면 바뀐 화면을 한 번 더 본다. 그 밖에는 한 번으로 끝낸다
       looks = names.length && !looks ? 1 : 2;
       if (names.length) { renamed.push(...names); note(`화면의 이름을 예시 이름으로 바꿨다: ${names.map((v) => `${v.from} → ${v.to}`).join(', ')}`); }
-      if (r.fixes.length || names.length) { r.fixes.forEach((x) => note(`고침: ${x.set} ${x.problem}`)); sets = [...new Set([...r.fixes.map((x) => x.set), ...(r.nameSets || [])])].sort(); stale = true; await must('draft'); rounds = Math.max(rounds, i + 1); continue; }
+      if (r.fixes.length || names.length) { r.fixes.forEach((x) => note(`고침: ${x.set} ${x.problem}`)); sets = [...new Set([...r.fixes.map((x) => x.set), ...(r.nameSets || [])])].sort(); stale = true; await must('draft'); continue; }
     }
     ok = true;
   }
