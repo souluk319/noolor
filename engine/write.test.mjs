@@ -55,8 +55,9 @@ test('구성안: 답을 plan.json 꼴로 적고 어느 장면 찾기 것인지 �
 test('빈 챕터만 다시 쓴다', async () => {
   const dir = make(); await writePlan(dir, async () => plan());
   const p = json(dir, 'plan.json'); p.flows[0].chapters.push({ scene: 'm1', name: '홈', why: '', start: '보기', closing: '', steps: [{ move: 0, say: '', see: [{ point: 0, say: '' }] }] }); writeFileSync(join(dir, 'plan.json'), JSON.stringify(p));
-  let n = 0; await fillPlan(dir, async () => { n++; return ch({ use: 'm1', look: [], moves: [{ say: "'주문 목록'을 엽니다.", see: [{ point: 0, say: '주문을 봅니다.' }] }] }); });
+  let n = 0; await fillPlan(dir, async () => { n++; return ch({ title: '늦는 배송을 먼저 압니다', subtitle: '주문 목록을 눌러 보세요.', use: 'm1', look: [], moves: [{ say: "'주문 목록'을 엽니다.", see: [{ point: 0, say: '주문을 봅니다.' }] }] }); });
   const q = json(dir, 'plan.json').flows[0].chapters;
+  assert.equal(json(dir, 'plan.json').flows[0].subtitle, '주문 목록을 눌러 보세요.');   // 챕터가 바뀌면 부제도 맞춘다
   assert.equal(n, 1); assert.equal(q[0].why, p.flows[0].chapters[0].why); assert.equal(q[1].steps[0].say, "'주문 목록'을 엽니다.");
 });
 

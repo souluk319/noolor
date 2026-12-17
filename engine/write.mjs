@@ -100,6 +100,7 @@ export const chapterIssues = (scenes, c, where) => {
   if (!c.moves[c.moves.length - 1].see.length) out.push(`${where}: 마지막 누르기 뒤에는 무엇이 달라졌는지(see) 적는다`);
   return out;
 };
+const headIssues = (p) => [['title', 36], ['subtitle', 70]].flatMap(([k, max]) => { const s = flat(p[k]); return !s || [...s].length > max || BAD.test(s) ? [`${k} 을(를) 다시 쓴다(비었거나 ${max}자를 넘거나 쓰지 않기로 한 말이 있다): "${s}"`] : []; });
 export const planIssues = (scenes, p, units = []) => {
   const out = [], n = p.chapters.length;
   // 한 화면이 여러 챕터를 차지하면 제품의 일부만 보인다. 다른 화면의 이야기가 있으면 하나씩만 쓴다
@@ -160,14 +161,15 @@ export const writePlan = async (dir, ask = askClaude) => {
 };
 
 const blank = (c) => !flat(c.why) || !flat(c.closing) || c.steps.some((s) => !flat(s.say) || (s.see || []).some((v) => !flat(v.say)));
-const brief = (p) => p.flows.flatMap((f) => [`제목: ${f.title}`, ...f.chapters.map((c, i) => `${i + 1}. ${c.name}: ${c.why || '(비어 있음)'} / ${c.steps.map((s) => [s.say, ...(s.see || []).map((v) => v.say)].join(' → ')).join(' → ')}`)]).join('\n');
+const brief = (p) => p.flows.flatMap((f) => [`제목: ${f.title}`, `부제: ${f.subtitle}`, ...f.chapters.map((c, i) => `${i + 1}. ${c.name}: ${c.why || '(비어 있음)'} / ${c.steps.map((s) => [s.say, ...(s.see || []).map((v) => v.say)].join(' → ')).join(' → ')}`)]).join('\n');
 
 export const fillPlan = async (dir, ask = askClaude) => {
   const { sc, cwd, scenes, file } = open(dir), plan = read(file), done = [];
   for (const f of plan.flows) for (const [i, c] of f.chapters.entries()) if (blank(c)) {
     const id = c.scene || c.story, u = unitOf(scenes, id); if (!u) throw new Error(`장면 '${id}' 가 scenes.json 에 없다`);
-    const r = await until(ask, { cwd, system: RULES, schema: obj(CHAPTER), prompt: `${about(sc)}\n\n데모의 ${i + 1}번째 챕터 화면이 바뀌었다. 나머지 챕터와 이어지고 겹치지 않게 이 챕터의 문구만 쓴다. use 는 "${id}" 그대로 둔다. 사진을 열어 본다.\n\n지금 구성안:\n${brief(plan)}\n\n바뀐 장면:\n${unitText(u)}` },
-      (x) => [...(x.use === id ? [] : [`use 는 ${id} 로 둔다`]), ...chapterIssues(scenes, { ...x, use: id }, `${i + 1}번째 챕터`)]);
+    const r = await until(ask, { cwd, system: RULES, schema: obj({ ...CHAPTER, title: S, subtitle: S }), prompt: `${about(sc)}\n\n데모의 ${i + 1}번째 챕터 화면이 바뀌었다. 나머지 챕터와 이어지고 겹치지 않게 이 챕터의 문구만 쓴다. use 는 "${id}" 그대로 둔다. title 과 subtitle 은 데모 전체의 제목과 부제다. 바뀐 챕터와 맞으면 지금 것을 그대로 적고, 빠진 내용을 말하고 있으면 고친다. 사진을 열어 본다.\n\n지금 구성안:\n${brief(plan)}\n\n바뀐 장면:\n${unitText(u)}` },
+      (x) => [...(x.use === id ? [] : [`use 는 ${id} 로 둔다`]), ...headIssues(x), ...chapterIssues(scenes, { ...x, use: id }, `${i + 1}번째 챕터`)]);
+    f.title = flat(r.title); f.subtitle = flat(r.subtitle);
     f.chapters[i] = toChapter(scenes, { ...r, use: id }); done.push(flat(r.name));
   }
   if (done.length) save(sc, file, plan);
