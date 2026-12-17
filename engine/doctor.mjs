@@ -1,8 +1,12 @@
 // 준비 상태 확인: 이 컴퓨터에서 찍기·점검이 돌 수 있는지 본다.
-import { hasFfmpeg, say } from './lib.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, hasFfmpeg, say } from './lib.mjs';
 let bad = 0;
+// 최소 버전은 package.json 의 engines 에서 읽는다(고정한 Playwright 가 요구하는 버전). 올릴 때는 codex/runtime.mjs 의 숫자도 같이 올린다
+const min = Number(/\d+/.exec(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).engines.node)[0]);
 const major = Number(process.versions.node.split('.')[0]);
-say(`${major >= 18 ? '✔' : '✘'} Node ${process.versions.node}${major >= 18 ? '' : ' (18 이상 필요)'}`); if (major < 18) bad++;
+say(`${major >= min ? '✔' : '✘'} Node ${process.versions.node}${major >= min ? '' : ` (${min} 이상 필요 → nodejs.org 에서 LTS 설치)`}`); if (major < min) bad++;
 let pw;
 try { pw = await import('playwright'); say('✔ playwright'); } catch { say('✘ playwright 없음 → 도구 폴더에서 npm install'); bad++; }
 if (pw) for (const [n, must] of [['chromium', true], ['firefox', false], ['webkit', false]]) {

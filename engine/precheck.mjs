@@ -3,7 +3,6 @@
 // GitHub 의 필수 검사를 쓸 수 없어서 각자 컴퓨터에서 돌린다. 결과는 .work/precheck.json 에 남는다.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { ROOT } from './lib.mjs';
 
@@ -83,12 +82,8 @@ const touched = (re) => changed.some((f) => re.test(f));
 const full = touched(/^(engine|player|editor|mcp)\//);
 const plugin = touched(/^(\.claude-plugin\/|\.mcp\.json$|skills\/)/);
 const ran = [];
-const portFree = (port) => new Promise((r) => { const s = createServer().once('error', () => r(false)).once('listening', () => s.close(() => r(true))).listen(port, '127.0.0.1'); });
 if (noTest) add('skip', '시험', '--no-test');
 else {
-  // 견본 제품 포트가 쓰이고 있으면 다른 에이전트가 시험 중이다. 빌 때까지 기다린다(최대 10분)
-  let waited = 0;
-  while (!(await portFree(4391)) && waited < 600) { if (!waited) console.log('  … 다른 시험이 끝나기를 기다린다(포트 4391)'); await new Promise((r) => setTimeout(r, 3000)); waited += 3; }
   const args = ['engine/selftest.mjs', ...(full ? ['--full'] : [])];
   const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' });
   const sum = /(\d+)\/(\d+) 통과.*/.exec(r.stdout || '')?.[0] || (r.stderr || '').trim().split('\n').slice(-1)[0] || '결과를 읽지 못함';
