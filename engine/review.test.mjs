@@ -50,6 +50,7 @@ test('문구: 누르는 것의 이름과 화면의 숫자가 맞는지 본다', 
 test('대신 쓸 장면: 같은 화면을 먼저, 이미 쓴 누르기와 낮은 점수는 뺀다', () => {
   const p = plan();
   assert.deepEqual(candidates(scenes(), p, p.flows[0].chapters[0]).map((m) => m.id), ['m3', 'm2']);   // m1 은 건수만 다른 같은 버튼
+  assert.deepEqual(candidates(scenes(), p, p.flows[0].chapters[0], ['방화벽|예전것']).map((m) => m.id), ['m2', 'm3']);   // 이 화면에서 한 번 바꿔 봤으면 다른 화면을 먼저
 });
 
 test('대신 쓸 장면: 다른 챕터가 이미 보여 주는 화면으로 가는 것은 뒤로 미룬다', () => {

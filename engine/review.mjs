@@ -4,7 +4,7 @@
 // 결과: <작업 폴더>/review/review.md · review.json   끝 번호: 0 남은 것 없음 · 2 고칠 것이 있음 · 1 실패
 // 이름일 수 있는 글자를 가릴지, 문구가 이야기에 맞는지는 여기서 정하지 않는다. 물을 것으로 적어 낸다
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadShowcase, readRaw, saveShowcase, say } from './lib.mjs';
@@ -62,8 +62,10 @@ export const candidates = (scenes, plan, chapter, tried = []) => {
   const used = new Set([...tried, ...plan.flows.flatMap((f) => f.chapters).flatMap((c) => movesOf(scenes, c).map((m) => key(pageOf(scenes, c), m)))]);
   const pathOf = (m) => (m.to || '').split('?')[0];
   const shown = new Set(plan.flows.flatMap((f) => f.chapters).filter((c) => c !== chapter).flatMap((c) => movesOf(scenes, c).map(pathOf)).filter(Boolean));
+  // 이 화면의 장면을 이미 바꿔 봤는데 또 안 되면 화면 자체가 계속 바뀌는 것이다. 그때는 다른 화면을 먼저 쓴다
+  const same = tried.some((k) => k.startsWith(`${page}|`)) ? -1 : 1;
   return scenes.scenes.filter((m) => m.see?.length && m.score >= 4 && scenes.pages[m.page] && !used.has(key(m.page, m)))
-    .sort((a, b) => shown.has(pathOf(a)) - shown.has(pathOf(b)) || (b.page === page) - (a.page === page) || b.score - a.score);
+    .sort((a, b) => shown.has(pathOf(a)) - shown.has(pathOf(b)) || same * ((b.page === page) - (a.page === page)) || b.score - a.score);
 };
 export const triedKeys = (scenes, chapter) => movesOf(scenes, chapter).map((m) => `${pageOf(scenes, chapter)}|${loose(m.name)}`);
 
@@ -120,7 +122,7 @@ export const review = (dirArg, { apply = false } = {}) => {
   if (rules.length && apply) {
     const raw = readRaw(sc);
     raw.mask = [...(raw.mask || []), ...rules.filter((r) => !(raw.mask || []).some((x) => x[0] === r[0]))];
-    mkdirSync(out, { recursive: true }); cpSync(sc.file, join(out, `showcase-${stamp()}.json`));
+    mkdirSync(out, { recursive: true }); copyFileSync(sc.file, join(out, `showcase-${stamp()}.json`));
     saveShowcase(sc, raw);
     if (marks.sure.length) fixed.push(`시험 환경 표시 ${marks.sure.join(', ')} 을(를) DEMO 로 바꿔 찍게 했다`);
     if (host) fixed.push('화면에 보이는 시험 서버 주소를 app.example.com 으로 바꿔 찍게 했다');
@@ -152,7 +154,7 @@ export const review = (dirArg, { apply = false } = {}) => {
     fixed.push(`${c.id} '${c.name}': 빈 화면 대신 '${list[0].page} → ${flat(list[0].name)}' 로 바꿨다. 문구를 채운다`);
   }
   mkdirSync(out, { recursive: true });
-  if (changed) { cpSync(planFile, join(out, `plan-${stamp()}.json`)); writeFileSync(planFile, JSON.stringify(plan, null, 2) + '\n'); }
+  if (changed) { copyFileSync(planFile, join(out, `plan-${stamp()}.json`)); writeFileSync(planFile, JSON.stringify(plan, null, 2) + '\n'); }
   if (apply) writeFileSync(stateFile, JSON.stringify(state, null, 2));
   const todo = chapters.flatMap((c) => [...(c.refill ? [`${c.id}: 바꾼 장면의 문구를 plan.json 에 채운다`] : c.issues.map((i) => `${c.id}: ${i}`)), ...(c.refill ? [] : c.steps.flatMap((s) => s.issues.map((i) => `${c.id} ${s.shot}: ${i}`)))]);
   if (marks.sure.length && !apply) todo.push(`시험 환경 표시가 보인다: ${marks.sure.join(', ')} (--apply 로 가린다)`);
