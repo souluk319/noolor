@@ -7,6 +7,13 @@ import { ROOT } from './lib.mjs';
 import { startServer } from './serve.mjs';
 import { installLoadingLog, keepFrames } from './clip-loading.mjs';
 
+// 견본 제품은 로그인하지 않으면 /login.html 로 넘긴다. 넘어가기 직전의 화면이 재는 데 섞이지 않게 로그인한 상태로 연다
+const openSample = async (browser) => {
+  const page = await browser.newPage();
+  await page.addInitScript(() => localStorage.setItem('pd_user', '1'));
+  return page;
+};
+
 test('로딩 구간 안의 프레임만 빼고 첫·마지막 프레임은 남긴다', () => {
   const frames = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((ts) => ({ ts }));
   assert.deepEqual(keepFrames(frames, [[0.15, 0.45]]), [0, 1, 5, 6]);
@@ -18,7 +25,7 @@ test('페이지의 "불러오는 중" 구간을 재고, 페이지가 바뀌어�
   const srv = await startServer(join(ROOT, 'examples', 'sample-app'), 0);
   const browser = await chromium.launch();
   t.after(async () => { await browser.close(); srv.server.close(); });
-  const page = await browser.newPage();
+  const page = await openSample(browser);
   await page.goto(`${srv.url}/returns.html`);
   const log = await installLoadingLog(page, { app: { main: 'body', loading: ['.my-wait'] } });
 
@@ -34,8 +41,9 @@ test('페이지의 "불러오는 중" 구간을 재고, 페이지가 바뀌어�
   await page.waitForTimeout(300);
   await page.evaluate(() => document.querySelector('.my-wait').remove());
   await page.waitForTimeout(200);
-  // 페이지가 바뀌는 사이에 로딩이 뜬 경우
-  await page.goto(`${srv.url}/orders.html`);
+  // 페이지가 바뀐 뒤에 로딩이 뜬 경우. 주문 목록은 자기도 "불러오는 중"을 띄우므로, 그런 것이 없는 주문 상세에서 잰다
+  await page.goto(`${srv.url}/order.html`);
+  assert.equal(new URL(page.url()).pathname, '/order.html', '로그인 화면으로 넘어가면 안 된다');
   await page.evaluate(() => { const d = document.createElement('p'); d.id = 'w2'; d.textContent = 'Loading data'; document.body.append(d); });
   await page.waitForTimeout(250);
   await page.evaluate(() => document.getElementById('w2').remove());
@@ -60,7 +68,7 @@ test('로딩 화면이 나타난 순간보다 늦게 구간을 열지 않는다(
   const srv = await startServer(join(ROOT, 'examples', 'sample-app'), 0);
   const browser = await chromium.launch();
   t.after(async () => { await browser.close(); srv.server.close(); });
-  const page = await browser.newPage();
+  const page = await openSample(browser);
   await page.goto(`${srv.url}/returns.html`);
   const log = await installLoadingLog(page, { app: { main: 'body' } });
   await log.start();
