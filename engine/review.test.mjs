@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { candidates, envMarks, hostRule, maskRule, review, sayIssues } from './review.mjs';
+import { candidates, envMarks, hostRule, maskRule, outside, review, sayIssues } from './review.mjs';
 
 const see = (t) => [{ text: t }];
 const scenes = () => ({
@@ -108,4 +108,13 @@ test('시험 서버 주소가 화면에 보이면 예시 주소로 바꾸고, �
   assert.equal(hostRule('https://app.acme.com', ['https://app.acme.com']), null);
   assert.equal(hostRule('https://acme.staging.co.kr', ['주소 없음']), null);
   assert.equal(hostRule('https://contest.acme.com', ['contest.acme.com']), null);
+});
+
+test('누를 곳이 사진 밖으로 밀리면 다시 찍고, 또 그러면 장면을 바꾼다', () => {
+  const el = (y) => ({ x: 0.5, y, left: 0.4, right: 0.6, top: y - 0.01, bottom: y + 0.01, text: '영향 취약점 2' });
+  assert.ok(outside('press', el(1.3)) && !outside('press', el(0.5)) && outside(['p0~', 'b', 0, 0.03], el(0.95)) && !outside('press', undefined) && !outside('press', { text: 'x' }));
+  const dir = make(); writeFileSync(join(dir, 'assets/main-1/meta.json'), JSON.stringify({ shots: { '01-start': { p0: { text: '정책 위반 9건' }, press: el(1.3) } }, failed: [] }));
+  review(dir, { apply: true });   // 처음에는 시험 환경 표시도 함께 가린다
+  const r = json(dir, '.work/review/review.json'); assert.deepEqual(r.recapture, ['main-1']); assert.match(r.todo.join(), /누를 곳이 사진 밖/);
+  review(dir, { apply: true }); assert.equal(json(dir, 'plan.json').flows[0].chapters[0].scene, 'm3');
 });

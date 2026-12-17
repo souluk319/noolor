@@ -38,6 +38,14 @@ export const hostRule = (base, texts) => {
 export const maskRule = (word) => [`^\\s*${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'gi', 'DEMO'];
 
 // 문구가 화면과 맞는지 글자로 알 수 있는 것만 본다
+// 가리킬 곳이 사진 밖이면 엮기(build.mjs)가 멈춘다. 목록이 바뀌어 누를 줄이 아래로 밀리면 생긴다. 같은 기준으로 먼저 잡는다
+export const outside = (at, el) => {
+  if (!el || !Number.isFinite(el.x) || !Number.isFinite(el.y)) return false;
+  const [, edge = 'c', dx = 0, dy = 0] = Array.isArray(at) ? at : [at];
+  const x = (edge === 'l' ? el.left : edge === 'r' ? el.right : el.x) + dx, y = (edge === 't' ? el.top : edge === 'b' ? el.bottom : el.y) + dy;
+  return x < 0.01 || x > 0.99 || y < 0.03 || y > 0.97;
+};
+
 export const sayIssues = ({ say: words, press, text, screen }) => {
   const out = [], body = flat(words);
   if (press && text) for (const [, q] of body.matchAll(/['‘“"]([^'’”"]{2,})['’”"]/g)) if (!tight(text).includes(tight(q))) out.push(`문구의 '${q}' 이(가) 누르는 것의 글자에 없다: ${text}`);
@@ -94,7 +102,8 @@ export const review = (dirArg, { apply = false } = {}) => {
     const expect = (planned?.steps || []).flatMap((s) => (s.look != null ? [look[s.look]?.text] : (s.see || []).map((v) => moves[s.move]?.see[v.point]?.text)));
     for (const st of ch.steps || []) {
       if (!st.shot || !st.say) continue;
-      const key = (Array.isArray(st.at) ? st.at[0] : st.at || '').toString().replace(/~$/, ''), text = flat(meta.shots[st.shot]?.[key]?.text);
+      const key = (Array.isArray(st.at) ? st.at[0] : st.at || '').toString().replace(/~$/, ''), el = meta.shots[st.shot]?.[key], text = flat(el?.text);
+      if (typeof st.at !== 'object' || typeof st.at?.[0] === 'string') if (outside(st.at, el)) c.issues.push(`${st.shot}: ${st.press ? '누를 곳' : '가리킬 곳'}이 사진 밖에 있다: ${text.slice(0, 40) || key}`);
       const step = { shot: st.shot, image: `assets/${set}/${st.shot}.jpg`, say: flat(st.say), press: !!st.press, text, issues: sayIssues({ say: st.say, press: st.press, text, screen: textOf(st.shot) }), notes: [] };
       if (!st.press && expect.length) {
         const was = expect.shift();
