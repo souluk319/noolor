@@ -10,6 +10,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFi
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv, loadShowcase, say } from './lib.mjs';
+import { askApi, useApi } from './ai-api.mjs';
 
 export const MODEL = process.env.NOOLOR_MODEL || 'claude-opus-5-5';
 const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
@@ -35,6 +36,9 @@ export const askClaude = ({ system, prompt, schema, cwd, ms = 600000 }) => new P
   });
   c.stdin.end(`${system}\n\n${prompt}`);
 });
+
+// 어느 쪽으로 물을지: API 키가 있으면(또는 NOOLOR_AI=api) Messages API, 없으면 이 컴퓨터의 claude 명령
+export const askAI = (q) => (useApi() ? askApi(q) : askClaude(q));
 
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const S = { type: 'string' }, N = { type: 'integer' }, arr = (items) => ({ type: 'array', items });
@@ -131,7 +135,7 @@ export const until = async (ask, req, check, tries = 3) => {
 
 const about = (sc) => `제품: ${sc.cfg.product.name || ''} (화면의 언어로 쓴다)\n사는 사람: ${/확인 필요/.test(sc.cfg.product.audience || '확인 필요') ? '사진을 보고 정한다' : sc.cfg.product.audience}`;
 
-export const pickFocus = async (dir, ask = askClaude) => {
+export const pickFocus = async (dir, ask = askAI) => {
   const sc = loadShowcase(dir), cwd = join(sc.work, 'explore'), pages = read(join(cwd, 'pages.json')), list = Array.isArray(pages) ? pages : pages.pages;
   const names = list.map((p) => flat(p.name)).filter(Boolean);
   if (names.length <= 5) return names;
@@ -149,7 +153,7 @@ const save = (sc, file, plan) => { if (existsSync(file)) { mkdirSync(sc.work, { 
 
 const perPage = (list, n) => list.filter((m, i) => list.slice(0, i).filter((x) => x.page === m.page).length < n);
 
-export const writePlan = async (dir, ask = askClaude) => {
+export const writePlan = async (dir, ask = askAI) => {
   const { sc, cwd, scenes, file } = open(dir);
   const units = [...scenes.stories.map((s) => unitOf(scenes, s.id)), ...perPage(scenes.scenes.filter((m) => m.score >= 5 && m.see?.length), 4).map((m) => unitOf(scenes, m.id))].filter(Boolean);
   if (!units.length) throw new Error('이야기로 쓸 장면이 없습니다');
@@ -163,7 +167,7 @@ export const writePlan = async (dir, ask = askClaude) => {
 const blank = (c) => !flat(c.why) || !flat(c.closing) || c.steps.some((s) => !flat(s.say) || (s.see || []).some((v) => !flat(v.say)));
 const brief = (p) => p.flows.flatMap((f) => [`제목: ${f.title}`, `부제: ${f.subtitle}`, ...f.chapters.map((c, i) => `${i + 1}. ${c.name}: ${c.why || '(비어 있음)'} / ${c.steps.map((s) => [s.say, ...(s.see || []).map((v) => v.say)].join(' → ')).join(' → ')}`)]).join('\n');
 
-export const fillPlan = async (dir, ask = askClaude) => {
+export const fillPlan = async (dir, ask = askAI) => {
   const { sc, cwd, scenes, file } = open(dir), plan = read(file), done = [];
   for (const f of plan.flows) for (const [i, c] of f.chapters.entries()) if (blank(c)) {
     const id = c.scene || c.story, u = unitOf(scenes, id); if (!u) throw new Error(`장면 '${id}' 가 scenes.json 에 없다`);
@@ -231,7 +235,7 @@ const shotTexts = (sc, sets) => sets.map((s) => { const d = join(sc.work, 'text'
 
 // 찍은 화면 글자에서 시험용으로 보이는 이름을 모두 찾아 하나씩 정한다. 사진을 보지 않아 빠르고, 목록이 바뀌어 새 이름이 들어와도 놓치지 않는다.
 // 정한 것(바꿈, 둠)은 적어 두어 다시 묻지 않는다. left: 정하지 못했거나 누를 곳에 쓰여 바꿀 수 없는 이름
-export const sweepNames = async (dir, ask = askClaude) => {
+export const sweepNames = async (dir, ask = askAI) => {
   const { sc, file } = open(dir), f = read(file).flows[0], sets = f.chapters.map((_, i) => `${f.id}-${i + 1}`), texts = shotTexts(sc, sets), all = texts.join('\n');
   const used = shape(JSON.stringify([sc.cfg.sets, f])), done = [...(sc.cfg.mask || []).map((m) => m[2]), ...keptNames(sc)];
   const found = [testPackages, testImages, testNames].flatMap((g) => g(all)), lines = testLines(all).filter((l) => !found.some((n) => l.includes(n)));
@@ -251,7 +255,7 @@ export const sweepNames = async (dir, ask = askClaude) => {
   return { names: r.names, nameSets: sets.filter((_, i) => r.names.some((v) => texts[i].includes(v.from))), left: [...stuck, ...rest(r).filter((n) => !stuck.includes(n))] };
 };
 
-export const lookPlan = async (dir, ask = askClaude) => {
+export const lookPlan = async (dir, ask = askAI) => {
   const { sc, scenes, file } = open(dir), plan = read(file), f = plan.flows[0], cwd = join(sc.work, 'shots', f.id);
   const shots = []; f.chapters.forEach((c, i) => { let n = 1; for (const s of c.steps) { shots.push([i, `c${i}-${n}.png`, s.say]); n += s.look != null ? 1 : 2; for (const v of s.see || []) { shots.push([i, `c${i}-${n}.png`, v.say]); n++; } } });
   const have = shots.filter(([, p]) => existsSync(join(cwd, p))); if (!have.length) throw new Error('단계 사진이 없습니다. shots 를 먼저 돌리세요');

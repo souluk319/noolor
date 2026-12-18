@@ -294,6 +294,12 @@ finally {
   const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
   ok('자동 만들기: 판단 규칙과 순서 시험', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
 }
+// AI 를 API 로 묻는 쪽: 요청 꼴·사진 붙이기·거절·쓴 양(가짜 client, 실제 API 는 부르지 않는다)
+{
+  const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'ai-api.test.mjs')], { encoding: 'utf8', cwd: ROOT });
+  const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
+  ok('AI 를 API 로: 요청 꼴·사진·거절·쓴 양 시험', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
+}
 // 색 배합 8종: 계산과 배치 3종 화면의 글자 대비
 if (full) {
   const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'palette.test.mjs')], { encoding: 'utf8', cwd: ROOT });
