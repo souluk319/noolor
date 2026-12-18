@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadShowcase, ROOT, say, syncPlayer } from './lib.mjs';
+import { loadShowcase, resolveTheme, ROOT, say, syncPlayer } from './lib.mjs';
 
 export const build = (dirArg) => {
   const sc = loadShowcase(dirArg);
@@ -55,7 +55,7 @@ export const build = (dirArg) => {
   if (design && !['bubble', 'line', 'mini'].includes(design.guide)) throw new Error(`design.guide 는 bubble, line, mini 가운데 하나입니다: ${design.guide}`);
   if (design && !['overlay', 'below'].includes(design.controls)) throw new Error(`design.controls 는 overlay, below 가운데 하나입니다: ${design.controls}`);
 
-  const warn = [];
+  const colors = resolveTheme(cfg.theme), warn = [...colors.warn];
   const lint = (where, text, kind = '말풍선') => {
     if (!text) return;
     const lines = text.split('\n');
@@ -156,7 +156,7 @@ export const build = (dirArg) => {
       lint(`${where} 마무리`, c.closing, '제목');
     });
 
-    const flow = { id: f.id, title: f.title, aspectRatio: r(H / W), startStepId: 'main', theme: cfg.theme };
+    const flow = { id: f.id, title: f.title, aspectRatio: r(H / W), startStepId: 'main', theme: colors.theme };
     if (design) flow.design = design;
     if (cfg.cta) flow.cta = cfg.cta;
     flow.steps = steps;
