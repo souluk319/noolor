@@ -18,6 +18,8 @@ const cfg = {
   app: { ready: 'body', main: null },
   mask: [], sensitive: [],
   theme: { accent: '#12a58c', surface: '#16181d', highlight: '#12a58c' },
+  // 새로 만드는 쇼케이스는 리모컨 배치 + 말풍선으로 시작한다(에디터의 보여 주는 방식에서 바꾼다)
+  design: { layout: 'remote', guide: 'bubble' },
   sets: {}, flows: [],
 };
 writeFileSync(join(dir, 'showcase.json'), JSON.stringify(cfg, null, 2) + '\n');
