@@ -34,6 +34,15 @@ const open = async (dir, ctx, path = 'embed.html?flow=delay') => {
   await page.waitForFunction(() => document.querySelector('.ipd-player')?.__ipd?.current);
   return page;
 };
+// 부하가 큰 컴퓨터에서는 브라우저 화면이 죽을 때가 있다(Page crashed). 그때만 새 화면으로 한 번 다시 본다. 판단이 틀린 것은 다시 하지 않는다
+const CRASH = /Page crashed|Target (page, context or browser )?(has been )?closed|Browser has been closed/;
+const again = async (look) => {
+  try { await look(); } catch (e) {
+    if (!CRASH.test(e.message)) throw e;
+    if (!browser.isConnected()) browser = await chromium.launch();
+    await look();
+  }
+};
 const PC = { viewport: { width: 1280, height: 900 } };
 const { defaultBrowserType, ...MOBILE } = devices['Pixel 7'];
 const images = (page) => page.evaluate(() => document.querySelector('.ipd-player').__ipd.flow.steps.filter((s) => s.type === 'image').map((s) => s.id));
@@ -56,8 +65,10 @@ test('없는 이름을 적으면 엮기가 알려 준다', () => {
 for (const layout of ['remote', 'stage', 'story']) for (const guide of ['bubble', 'line', 'mini']) {
   test(`${layout} · ${guide}: PC 와 모바일에서 모든 단계`, async () => {
     const dir = make({ layout, guide }); build(dir);
-    for (const [name, ctx] of [['pc', PC], ['mobile', MOBILE]]) {
-      const page = await open(dir, ctx), ids = await images(page);
+    for (const [name, ctx] of [['pc', PC], ['mobile', MOBILE]]) await again(async () => {
+      const page = await open(dir, ctx);
+      try {
+      const ids = await images(page);
       await page.addStyleTag({ content: '.ipd-canvas,.ipd-hotspots{transition:none!important}.ipd-callout,.ipd-ring{animation:none!important}' });
       for (const id of ids) {
         await go(page, id);
@@ -81,8 +92,8 @@ for (const layout of ['remote', 'stage', 'story']) for (const guide of ['bubble'
       await page.waitForTimeout(400);
       await page.locator('.ipd-player').screenshot({ path: join(base, `${layout}-${guide}-${name}.png`) });
       assert.deepEqual(page.errors, []);
-      await page.context().close();
-    }
+      } finally { await page.context().close().catch(() => {}); }
+    });
   });
 }
 
