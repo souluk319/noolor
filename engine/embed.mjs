@@ -2,7 +2,7 @@
 // 실행: node engine/embed.mjs <쇼케이스 폴더> --site=<사이트의 공개 폴더> [--page=<그 안의 html 파일>] [--flow=주제 | --all] [--marker="자리 표시 글자"] [--mode=inline|iframe] [--to=productshow/이름]
 //   --page 가 없으면 파일만 복사하고 넣을 코드를 알려 준다(리액트·뷰 페이지는 에이전트가 그 코드를 알맞은 자리에 넣는다)
 //   --marker 는 페이지 안에 미리 넣어 둔 자리 표시다(예: <!-- productshow -->). 이미 넣은 적이 있으면 그 자리를 새 것으로 바꾼다
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { loadShowcase, say } from './lib.mjs';
 import { build } from './build.mjs';
@@ -36,7 +36,7 @@ for (const f of files) {
   const from = join(sc.dir, f);
   if (!existsSync(from)) { console.error('없는 파일: ' + f); process.exit(1); }
   mkdirSync(dirname(join(to, f)), { recursive: true });
-  cpSync(from, join(to, f)); bytes += statSync(from).size;
+  copyFileSync(from, join(to, f)); bytes += statSync(from).size;
 }
 say(`복사: ${files.size}개 파일 · ${(bytes / 1048576).toFixed(1)}MB → ${to}`);
 say('  (계정 파일·찍기 설정·작업 기록은 넣지 않았다)');
@@ -45,11 +45,12 @@ const page = opt('page') && resolve(site, opt('page'));
 const rel = (relative(page ? dirname(page) : site, to).replace(/\\/g, '/') || '.');
 const tag = ids.join('+');
 const title = `${sc.cfg.product.name || ''} 살펴보기`.trim();
+const flowed = !!sc.cfg.design; // 배치를 고른 쇼케이스는 폭에 따라 높이가 달라진다
 const inner = mode === 'iframe'
-  ? ids.map((id) => `<iframe src="${rel}/embed.html?flow=${id}" title="${title}" loading="lazy" allowfullscreen style="display:block;width:100%;aspect-ratio:${W}/${H};border:0"></iframe>`).join('\n')
+  ? ids.map((id) => `<iframe src="${rel}/embed.html?flow=${id}" title="${title}" loading="lazy" allowfullscreen style="display:block;width:100%;aspect-ratio:${W}/${H};border:0"></iframe>`).join('\n') + (flowed ? `\n<script>\n  // 쇼케이스가 알려 주는 높이에 액자를 맞춘다\n  addEventListener('message', function (e) {\n    var h = e.data && e.data.productshowHeight;\n    if (h > 0) document.querySelectorAll('iframe[src*="${rel}/embed.html"]').forEach(function (f) {\n      if (f.contentWindow === e.source) { f.style.aspectRatio = 'auto'; f.style.height = h + 'px'; }\n    });\n  });\n</script>` : '')
   : [`<link rel="stylesheet" href="${rel}/player/player.css">`,
     ids.length > 1
-      ? `<section class="ipd-shell">\n  <ul class="ipd-tabs" role="tablist">\n${ids.map((id) => { const f = sc.cfg.flows.find((x) => x.id === id); return `    <li><button class="ipd-tab" role="tab"><span class="txt"><strong>${f.tab || f.title}</strong><span>${f.tabNote || f.subtitle || ''}</span></span></button></li>`; }).join('\n')}\n  </ul>\n  <div class="ipd-panels" style="aspect-ratio:${W}/${H}">\n${ids.map((id) => `    <div class="ipd-panel"><div class="ipd-player" data-flow="${rel}/flows/${id}.json"></div></div>`).join('\n')}\n  </div>\n</section>`
+      ? `<section class="ipd-shell">\n  <ul class="ipd-tabs" role="tablist">\n${ids.map((id) => { const f = sc.cfg.flows.find((x) => x.id === id); return `    <li><button class="ipd-tab" role="tab"><span class="txt"><strong>${f.tab || f.title}</strong><span>${f.tabNote || f.subtitle || ''}</span></span></button></li>`; }).join('\n')}\n  </ul>\n  <div class="ipd-panels"${flowed ? '' : ` style="aspect-ratio:${W}/${H}"`}>\n${ids.map((id) => `    <div class="ipd-panel"><div class="ipd-player" data-flow="${rel}/flows/${id}.json"></div></div>`).join('\n')}\n  </div>\n</section>`
       : `<div class="ipd-player" data-flow="${rel}/flows/${ids[0]}.json"></div>`,
     `<script src="${rel}/player/player.js"></script>`].join('\n');
 const block = `<!-- productshow:start ${tag} -->\n${inner}\n<!-- productshow:end ${tag} -->`;

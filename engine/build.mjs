@@ -49,6 +49,12 @@ export const build = (dirArg) => {
     return { x, y, w: Math.min(0.998, b.right + px) - x, h: Math.min(0.996, b.bottom + py) - y };
   };
 
+  // 배치와 설명 방식(선택). 없으면 예전 모습 그대로다
+  const design = cfg.design && { layout: cfg.design.layout ?? 'remote', guide: cfg.design.guide ?? 'bubble', controls: cfg.design.controls ?? 'overlay' };
+  if (design && !['remote', 'stage', 'story'].includes(design.layout)) throw new Error(`design.layout 은 remote, stage, story 가운데 하나입니다: ${design.layout}`);
+  if (design && !['bubble', 'line', 'mini'].includes(design.guide)) throw new Error(`design.guide 는 bubble, line, mini 가운데 하나입니다: ${design.guide}`);
+  if (design && !['overlay', 'below'].includes(design.controls)) throw new Error(`design.controls 는 overlay, below 가운데 하나입니다: ${design.controls}`);
+
   const warn = [];
   const lint = (where, text, kind = '말풍선') => {
     if (!text) return;
@@ -121,10 +127,16 @@ export const build = (dirArg) => {
           if (centered && !at[3] && (dir4 === 'bottom' || dir4 === 'top')) { const inset = box.h > 0.05 ? 0.006 : -0.016; py = dir4 === 'bottom' ? box.y + box.h - inset : box.y + inset; }
         }
         const hs = { x: r(px), y: r(py), direction: dir4, label: st.say, target: null };
+        if (design && st.pin) hs.pinned = true; // 손으로 옮긴 핀은 요소 테두리 대신 그 자리의 점으로 보여 준다
         if (st.press) hs.style = 'pulsating';
         if (box) hs.box = { x: r(box.x), y: r(box.y), w: r(box.w), h: r(box.h) };
-        // 점검용: 이 단계가 설명하는 요소의 자리(재생기는 쓰지 않는다)
+        // 이 단계가 설명하는 요소의 자리. 점검이 쓰고, 배치를 고른 쇼케이스(design)는 여기에 테두리를 그린다
         if (named) { const b = elOf(set, st.shot, at[0]); hs.ref = b.tight ? { x: r(b.tight.x), y: r(b.tight.y), w: r(b.tight.w), h: r(b.tight.h) } : { x: r(b.left), y: r(b.top), w: r(b.right - b.left), h: r(b.bottom - b.top) }; }
+        // 테두리 자리: 글자만 감싸면 작은 버튼·칩은 테두리가 글자에 걸친다. 글자보다 훨씬 넓은 요소(줄 전체 제목)만 글자에 맞춘다
+        if (design && named && !box) {
+          const b = elOf(set, st.shot, at[0]), t = b.tight;
+          if (t && (b.right - b.left) * (b.bottom - b.top) <= t.w * t.h * 6) hs.mark = { x: r(b.left), y: r(b.top), w: r(b.right - b.left), h: r(b.bottom - b.top) };
+        }
         const step = { id, type: 'image', src: S(set, st.shot), size, hotspots: [hs] };
         if (st.zoom) step.zoom = { level: typeof st.zoom === 'number' ? st.zoom : 1.5, x: r(px), y: r(py) };
         steps.push(step); stills++;
@@ -145,6 +157,7 @@ export const build = (dirArg) => {
     });
 
     const flow = { id: f.id, title: f.title, aspectRatio: r(H / W), startStepId: 'main', theme: cfg.theme };
+    if (design) flow.design = design;
     if (cfg.cta) flow.cta = cfg.cta;
     flow.steps = steps;
     writeFileSync(join(dir, 'flows', `${f.id}.json`), JSON.stringify(flow, null, 2));

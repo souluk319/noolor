@@ -64,8 +64,13 @@ export function scanNames(allow = []) {
     const tagged = /\b(?:company|customer|client|organization)[-_]name\b/i.test(hint) ? '고객사'
       : /\b(?:(?:user|author|profile|member|employee|full)[-_]name|author|assignee|me)\b/i.test(hint) ? '사람' : null;
     add(kindOf(label) || tagged, tagged === '사람' && value.includes('@') ? parts[0] : value, el);
-    const pair = /^([^:：]{1,20})[:：]\s*(.+)$/.exec(value) || /^(\S+)\s+(.+)$/.exec(value);
+    const pair = /^([^:：]{1,20})[:：]\s*(.+)$/.exec(value);
     if (pair) add(kindOf(pair[1]), pair[2], el);
+    else {
+      // 빈칸으로만 나뉘면 '조직 준비', '회사 규정을 확인하세요' 같은 보통 글일 수 있다. 회사 쪽은 이름표로만 쓰는 낱말이고 뒤가 문장이 아닐 때만 본다
+      const [, label, rest] = /^(\S+)\s+(.+)$/.exec(value) || [], kind = label && kindOf(label);
+      if (kind && (kind === '사람' || (/(?:명|이름)$|^(?:고객사|거래처|소속사|상호)$|^(?:company|customer|client)$/i.test(label) && !/[.!?。]$|(?:다|요|오)$|\s\S+(?:을|를|은|는|에서|으로)\s/.test(rest)))) add(kind, rest, el);
+    }
     for (const m of value.matchAll(/(?:^|[^\p{L}])([가-힣]{2,4})\s*(?:님|씨|대리|과장|팀장|부장|대표)(?=$|[^\p{L}]|께|이|의|은)/gu)) add('사람', m[1], el);
     for (const m of value.matchAll(/(?:주식회사|\(주\)|㈜)\s*[\p{L}\d&.-]+|[\p{L}\d&.-]+\s*(?:주식회사|\(주\)|㈜)|(?:[A-Z][\w&.-]*\s+){1,4}(?:Inc|Ltd|LLC|Corp|Corporation)\.?(?!\w)/gu)) add('고객사', m[0], el);
   }

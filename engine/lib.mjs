@@ -1,7 +1,7 @@
 // 모든 도구가 같이 쓰는 부분: 설정 읽기, 브라우저 열기, 로그인, 읽기 전용 잠금, 요소 찾기.
 // 쇼케이스 폴더 하나 = showcase.json + assets/ + flows/ + player/ (+ 작업 기록 폴더)
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, cpSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -60,7 +60,7 @@ export const loadEnv = (dir) => {
 // 재생기 두 파일을 쇼케이스 폴더에 맞춰 둔다(도구에 든 것이 기준이다)
 export const syncPlayer = (dir) => {
   mkdirSync(join(dir, 'player'), { recursive: true });
-  for (const f of ['player.js', 'player.css']) cpSync(join(ROOT, 'player', f), join(dir, 'player', f));
+  for (const f of ['player.js', 'player.css']) copyFileSync(join(ROOT, 'player', f), join(dir, 'player', f));
 };
 
 // ── 읽기 전용 잠금
@@ -191,7 +191,16 @@ export const loc = (page, spec, vars = {}, cfg = DEFAULTS) => {
 export const makeReady = (page, cfg) => async (ms = 45000) => page.waitForFunction(({ sel, loading, text }) => {
   const m = sel ? document.querySelector(sel) : document.body;
   if (!m) return false;
-  if (m.querySelector(['[class*="skeleton"]', '[class*="animate-pulse"]', '[aria-busy="true"]', ...loading].join(','))) return false;
+  const marks = [...m.querySelectorAll(['[class*="skeleton"]', '[class*="animate-pulse"]', '[aria-busy="true"]', ...loading].join(','))];
+  if (marks.length) {
+    // 늘 떠 있는 표시(몇 시간째 도는 동기화 막대와 안내 띠)는 로딩이 아니다. 글자가 없는 것은 뼈대일 수 있어 좁을 때만,
+    // 글자가 있는 것은 이미 내용을 보여 주고 있으므로 화면의 30%까지 봐준다. 거기에 본문 글자가 6초 동안 그대로면 다 뜬 것으로 본다
+    const part = (list) => list.reduce((n, e) => { const r = e.getBoundingClientRect(); return n + Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)); }, 0) / (innerWidth * innerHeight);
+    const says = (e) => (e.innerText || '').trim().length > 1;
+    const len = m.innerText.length, now = performance.now(), was = (window.__psSteady ??= { len, at: now });
+    if (was.len !== len) Object.assign(was, { len, at: now });
+    if (part(marks.filter((e) => !says(e))) > 0.05 || part(marks.filter(says)) > 0.3 || len < 120 || now - was.at < 6000) return false;
+  }
   if (text && new RegExp(text).test(m.innerText)) return false;
   const tb = m.querySelector('tbody');
   // 표가 있으면 칸이 여럿인 줄이 하나라도 있어야 다 뜬 것으로 본다(칸 하나짜리 줄은 '불러오는 중' 같은 안내다). 비었다는 안내가 있으면 그것도 다 뜬 것이다
