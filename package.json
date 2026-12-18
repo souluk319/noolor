@@ -9,6 +9,7 @@
     "selftest": "node engine/selftest.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "playwright": "^1.66.0"
   },
   "engines": {
