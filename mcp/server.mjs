@@ -2,7 +2,7 @@
 // productshow MCP 서버 (stdio). 절차서를 따르는 에이전트가 쓰는 손발이다: 둘러보기·찍기·엮기·색·점검·에디터·페이지에 넣기.
 // 따로 설치할 라이브러리 없이 MCP 의 줄 단위 JSON-RPC 를 직접 말한다. 로그는 stderr 로만 낸다(stdout 은 통신용).
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,8 @@ const log = (...a) => process.stderr.write('[productshow] ' + a.join(' ') + '\n'
 
 const dirProp = { type: 'string', description: '쇼케이스 폴더의 절대 경로(showcase.json 이 있는 곳)' };
 const TOOLS = [
+  { name: 'productshow_auto', description: '자동으로 만들기. 주소와 계정(.env)만 있는 쇼케이스 폴더에서 둘러보기 → 장면 찾기 → 이야기 고르기·문구 쓰기 → 초안 → 색 → 찍기 → 스스로 검토하고 다시 찍기 → 시험용 이름 정리 → 엮기 → 방문자 눈으로 사진 보기 → 6가지 환경 점검까지 한 번에 돈다. 15~25분 걸리므로 start 는 바로 돌아오고, status 로 진행 기록과 결과를 본다. 결과가 "남은 것 없음"이면 사람에게 미리보기를 보여 주고, 남은 것이 있으면 그 목록을 사람에게 그대로 전한다. 읽기 전용 잠금은 찍기와 같다.',
+    inputSchema: { type: 'object', required: ['dir'], properties: { dir: dirProp, action: { type: 'string', enum: ['start', 'status', 'stop'], description: '기본 start. 이미 돌고 있으면 start 도 진행 상황을 돌려준다' }, from: { type: 'string', enum: ['explore', 'scenes', 'write', 'capture'], description: '이 단계부터 다시 돈다(기본 explore)' }, focus: { type: 'array', items: { type: 'string' }, description: '중심 화면(메뉴 이름). 없으면 스스로 고른다' }, rounds: { type: 'number', description: '찍고 검토하는 최대 횟수(기본 4)' } } }, run: null },
   { name: 'productshow_playbook', description: '절차서를 돌려준다. 쇼케이스를 만들기 전에 반드시 먼저 읽는다. section 에 번호(0~10)나 "A"·"B"·"C"(부록)를 주면 그 부분만, 없으면 전체.',
     inputSchema: { type: 'object', properties: { section: { type: 'string' } } }, run: null },
   { name: 'productshow_reference', description: 'showcase.json 을 쓰는 법을 돌려준다: 찍을 순서(sets)와 단계(flows)를 적는 형식, 요소를 가리키는 법, 읽기 전용 잠금. capture·build 전에 읽는다.',
@@ -59,7 +61,7 @@ const TOOLS = [
 const READ_ONLY = new Set(['productshow_playbook', 'productshow_reference', 'productshow_doctor']);
 const codexPlugin = process.argv[2] === '--codex-plugin';
 const browserTools = new Set(['productshow_doctor', 'productshow_explore', 'productshow_scenes', 'productshow_capture', 'productshow_theme',
-  'productshow_session', 'productshow_check', 'productshow_shots', 'productshow_embed']);
+  'productshow_session', 'productshow_check', 'productshow_shots', 'productshow_embed', 'productshow_auto']);
 if (codexPlugin) {
   READ_ONLY.delete('productshow_doctor');
   TOOLS.find((t) => t.name === 'productshow_doctor').description += ' 처음 실행할 때 Playwright와 브라우저를 설치한다.';
@@ -91,6 +93,41 @@ const editor = (a) => new Promise((done) => {
   child.on('close', (code) => { servers.delete(dir); finish({ code: code || 1, out: out || '서버가 뜨지 않았습니다(포트가 쓰이고 있으면 port 를 바꿔 다시)' }); });
   setTimeout(() => finish({ code: 1, out: '서버가 10초 안에 뜨지 않았습니다\n' + out }), 10000);
 });
+// 자동으로 만들기는 오래 걸려 도구 호출 하나로 기다리지 않는다. 서버가 돌려 두고, 진행은 <작업 폴더>/auto.log 와 auto.json 으로 본다
+const jobs = new Map();   // 폴더 → { child, t0, code }
+const tail = (file, n) => existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').slice(-n).join('\n') : '';
+const autoTool = (a) => {
+  const dir = resolve(a.dir), work = join(dir, '.work'), logFile = join(work, 'auto.log'), resFile = join(work, 'auto.json');
+  const job = jobs.get(dir), action = a.action || 'start';
+  const report = () => {
+    const j = jobs.get(dir);
+    if (j && j.code == null) return { code: 0, out: `돌고 있다 (${Math.round((Date.now() - j.t0) / 1000)}초). 몇 분 뒤 status 로 다시 본다\n\n최근 기록:\n${tail(logFile, 12)}` };
+    if (!existsSync(resFile)) return j ? { code: 1, out: `멈췄다(종료 코드 ${j.code})\n${tail(logFile, 20)}` } : { code: 1, out: '돌린 기록이 없다. action 없이(start) 부른다' };
+    const r = JSON.parse(readFileSync(resFile, 'utf8'));
+    const head = r.ok ? `끝: 남은 것 없음 (${r.seconds}초). productshow_editor 로 미리보기를 띄워 사람에게 보여 준다` : `끝: 사람이 볼 것 ${r.left.length}건 (${r.seconds}초)\n${r.left.map((x) => '- ' + x).join('\n')}`;
+    return { code: r.ok ? 0 : 2, out: `${head}\n\n진행 기록:\n${r.history.join('\n')}${j?.code === 1 ? '\n\n[이번 실행은 실패로 끝났다. 위 결과는 전에 끝난 실행의 것이다]\n' + tail(logFile, 8) : ''}` };
+  };
+  if (action === 'status') return report();
+  if (action === 'stop') {
+    if (!job || job.code != null) return { code: 0, out: '돌고 있는 것이 없다' };
+    // 브라우저까지 함께 내린다
+    if (process.platform === 'win32') spawn('taskkill', ['/pid', String(job.child.pid), '/T', '/F'], { windowsHide: true }); else job.child.kill();
+    return { code: 0, out: '멈췄다. 찍은 것은 남아 있다' };
+  }
+  if (job && job.code == null) return report();
+  if (!existsSync(join(dir, 'showcase.json'))) return { code: 1, out: 'showcase.json 이 없는 폴더다. productshow_init 을 먼저 부른다: ' + dir };
+  mkdirSync(work, { recursive: true });
+  writeFileSync(logFile, `[시작] ${new Date().toISOString()}\n`);
+  const args = [join(ENGINE, 'auto.mjs'), dir, a.from && `--from=${a.from}`, a.focus?.length && `--focus=${a.focus.join(',')}`, a.rounds && `--rounds=${a.rounds}`].filter(Boolean).map(String);
+  const child = spawn(process.execPath, args, { cwd: ROOT, env: process.env, windowsHide: true });
+  const j = { child, t0: Date.now(), code: null };
+  jobs.set(dir, j);
+  for (const s of [child.stdout, child.stderr]) s.on('data', (d) => appendFileSync(logFile, d));
+  child.on('error', (e) => { appendFileSync(logFile, String(e) + '\n'); j.code = 1; });
+  child.on('close', (code) => { j.code = code ?? 1; appendFileSync(logFile, `[끝] 종료 코드 ${j.code}\n`); });
+  return { code: 0, out: `시작했다. 15~25분 걸린다. productshow_auto 를 action: "status" 로 몇 분마다 불러 진행을 본다\n기록: ${logFile}` };
+};
+
 const doc = (file, section) => {
   const text = readFileSync(join(ROOT, 'skills', 'productshow', file), 'utf8');
   if (!section) return text;
@@ -112,7 +149,7 @@ const call = async (name, a = {}) => {
   else if (name === 'productshow_reference') r = { code: 0, out: doc('reference.md') };
   else if (name === 'productshow_editor') r = await editor(a);
   else {
-    if (codexPlugin && browserTools.has(name) && !(name === 'productshow_check' && a.ocr)) {
+    if (codexPlugin && browserTools.has(name) && !(name === 'productshow_check' && a.ocr) && !(name === 'productshow_auto' && a.action && a.action !== 'start')) {
       try {
         const { prepareRuntime } = await import('../codex/runtime.mjs');
         await prepareRuntime();
@@ -120,7 +157,7 @@ const call = async (name, a = {}) => {
         return { isError: true, content: [{ type: 'text', text: err.message }] };
       }
     }
-    r = await runNode(tool.run(a));
+    r = name === 'productshow_auto' ? autoTool(a) : await runNode(tool.run(a));
   }
   // 점검·찍기는 문제가 있으면 종료 코드 2 로 끝난다. 그것은 도구 고장이 아니라 "고칠 것이 있다"는 결과다
   const text = clip(r.out.trim() || '(출력 없음)') + (r.code === 2 ? '\n\n[고칠 것이 남아 있습니다]' : r.code ? `\n\n[실패: 종료 코드 ${r.code}]` : '');
