@@ -1,9 +1,10 @@
 // AI 판단을 Anthropic Messages API 로 부른다. 서버처럼 `claude` 명령과 로그인이 없는 곳에서 쓴다.
 // 고르기: ANTHROPIC_API_KEY 가 있거나 NOOLOR_AI=api 이면 이쪽, 아니면 이 컴퓨터의 `claude` 명령(write.mjs askClaude).
-// 키는 환경 변수나 `ant auth login` 으로만 받는다. 저장소·쇼케이스 폴더에 두지 않는다.
+// 키는 환경 변수, 또는 저장소의 .env(git 이 무시한다)에서 알아서 읽는다. 사람이 따로 설정하지 않는다.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, extname, join, normalize, sep } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
+import { loadEnv, ROOT } from './lib.mjs';
 
 export const MODEL = process.env.NOOLOR_MODEL || 'claude-opus-5-5';
 // 백만 토큰당 달러(Claude Opus 5.5): 입력 4, 출력 20, 캐시 읽기 0.2, 캐시 쓰기 5
@@ -32,8 +33,10 @@ export const imagesIn = (prompt, cwd) => {
   return out.slice(0, MAX_IMAGES);
 };
 
+// 키를 찾는 곳: 환경 변수 → 저장소 .env (위로 네 폴더까지)
+export const apiKey = () => process.env.ANTHROPIC_API_KEY || loadEnv(ROOT).ANTHROPIC_API_KEY || null;
 let shared;
-const client = () => (shared ||= new Anthropic());
+const client = () => (shared ||= new Anthropic(apiKey() ? { apiKey: apiKey() } : {}));
 
 export const askApi = async ({ system, prompt, schema, cwd, ms = 600000 }, api = client()) => {
   const pics = cwd ? imagesIn(prompt, cwd) : [];
@@ -59,4 +62,5 @@ export const askApi = async ({ system, prompt, schema, cwd, ms = 600000 }, api =
   try { return JSON.parse(text); } catch { throw new Error(`AI 가 정한 꼴로 답하지 않았다: ${text.replace(/\s+/g, ' ').slice(0, 200)}`); }
 };
 
-export const useApi = () => !!process.env.ANTHROPIC_API_KEY || process.env.NOOLOR_AI === 'api';
+// NOOLOR_AI=claude 이면 키가 있어도 claude 명령을 쓴다
+export const useApi = () => process.env.NOOLOR_AI !== 'claude' && (process.env.NOOLOR_AI === 'api' || !!apiKey());

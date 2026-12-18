@@ -46,11 +46,11 @@ test('거절·끊김·꼴이 틀린 답은 알아볼 수 있는 오류로', asyn
   await assert.rejects(askApi(q, fake({ stop_reason: 'end_turn', content: [{ type: 'text', text: '그냥 글' }], usage: {} })), /정한 꼴/);
 });
 
-test('고르기: 키가 있으면 API, 없으면 claude 명령', async () => {
+test('고르기: 키가 있으면(환경 변수나 저장소 .env) API, 아니면 claude 명령', async () => {
   const keep = { key: process.env.ANTHROPIC_API_KEY, ai: process.env.NOOLOR_AI };
   try {
-    delete process.env.ANTHROPIC_API_KEY; delete process.env.NOOLOR_AI;
-    assert.equal(useApi(), false);
+    delete process.env.ANTHROPIC_API_KEY; process.env.NOOLOR_AI = 'claude';
+    assert.equal(useApi(), false, 'NOOLOR_AI=claude 면 키가 있어도 claude 명령');
     process.env.NOOLOR_AI = 'api'; assert.equal(useApi(), true);
     delete process.env.NOOLOR_AI; process.env.ANTHROPIC_API_KEY = 'test-not-a-key'; assert.equal(useApi(), true);
     assert.equal(typeof askAI, 'function');
