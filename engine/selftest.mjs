@@ -294,6 +294,12 @@ finally {
   const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
   ok('자동 만들기: 판단 규칙과 순서 시험', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
 }
+// 색 배합 8종: 계산과 배치 3종 화면의 글자 대비
+if (full) {
+  const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'palette.test.mjs')], { encoding: 'utf8', cwd: ROOT });
+  const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
+  ok('색 배합: 8종 × 배치 3종 글자 대비 4.5:1 이상, 예전 쇼케이스는 그대로', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
+}
 // 영상 부품: 로딩 구간 빼기와 누름 표시(각각 견본 앱을 따로 띄워 본다)
 {
   const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'clip-loading.test.mjs'), join(ROOT, 'engine', 'clip-cursor.test.mjs')], { encoding: 'utf8', cwd: ROOT });
