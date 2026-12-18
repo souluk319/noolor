@@ -41,6 +41,11 @@
       this.order = flow.steps.map((s) => s.id);
       this.history = [];
       this.current = null;
+      // 배치(remote 리모컨 / stage 무대 / story 이야기)와 설명 방식(bubble 말풍선 / line 한 줄 / mini 미니).
+      // design 이 없으면 예전 모습 그대로다
+      const d = flow.design;
+      this.design = d ? { layout: ['stage', 'story'].includes(d.layout) ? d.layout : 'remote', guide: ['line', 'mini'].includes(d.guide) ? d.guide : 'bubble', controls: d.controls } : null;
+      // 제어기(controls): overlay 는 화면 위에 겹쳐 뜨는 원래 방식, below 는 화면 아래. 한 줄·미니는 설명이 아래에 있으므로 늘 아래다
       // 챕터 안에서 몇 번째 단계인지(예: 3 / 19). 챕터 화면을 경계로 구간을 나눈다.
       // 사람이 세는 단계만 센다: 정지 화면과 시연 영상. 화면이 넘어가는 전환 영상은 단계가 아니라 사이 움직임이므로 도착할 단계와 같은 번호를 쓴다
       this.pos = new Map();
@@ -83,7 +88,7 @@
     build() {
       const r = this.root;
       r.innerHTML = '';
-      r.style.aspectRatio = String(1 / (this.flow.aspectRatio || 0.5625));
+      if (!this.design) r.style.aspectRatio = String(1 / (this.flow.aspectRatio || 0.5625));
       r.tabIndex = 0;
       r.setAttribute('role', 'region');
       r.setAttribute('aria-label', this.flow.title || 'Product demo');
@@ -154,9 +159,11 @@
 
       // 하단 타임라인: 아래쪽에 마우스를 올리면 나타나고, 구간을 누르면 그 스텝으로 간다
       this.timeline = el('div', 'ipd-timeline');
-      r.append(this.stage, this.bigPlay, this.chapter, this.timeline, this.barTL, barTR, barBL, this.menu, this.progress);
+      this.bars = [this.barTL, barTR, barBL];
+      if (this.design) this.buildDesign(nav);
+      else r.append(this.stage, this.bigPlay, this.chapter, this.timeline, this.barTL, barTR, barBL, this.menu, this.progress);
       r.addEventListener('mousemove', (e) => {
-        const b = r.getBoundingClientRect();
+        const b = (this.screen || r).getBoundingClientRect();
         r.classList.toggle('is-tl', (e.clientY - b.top) / b.height > 0.78);
       });
       r.addEventListener('mouseleave', () => r.classList.remove('is-tl'));
@@ -172,11 +179,172 @@
       this.setTheme(Object.assign({}, this.flow.theme, r.dataset.accent && { accent: r.dataset.accent }, r.dataset.surface && { surface: r.dataset.surface }));
 
       const fit = () => {
+        if (this.design) { this.fitDesign(); return; }
         r.style.fontSize = clamp(r.clientWidth / 82, 7, 22) + 'px';
         this.placeCallouts();
       };
       new ResizeObserver(fit).observe(r);
       fit();
+    }
+
+    // ── 배치를 고른 쇼케이스(flow.design) ───────────────────────────
+    // 제품 화면 위에는 볼 곳 표시와 말풍선만 둔다. 제목은 위에 있고, 타임라인과 조작 버튼은 placeControls 가 화면 위나 아래에 둔다
+    buildDesign(nav) {
+      const r = this.root, { layout, guide } = this.design;
+      r.classList.add('ipd-d');
+      r.dataset.layout = layout; r.dataset.guide = guide;
+      r.closest('.ipd-shell')?.classList.add('is-flow');
+      const start = this.steps.get(this.flow.startStepId || this.order[0]);
+      const head = el('div', 'ipd-head');
+      head.append(el('h2', null, this.flow.title || start.title || ''));
+      if (start.subtitle) head.append(el('p', null, start.subtitle));
+      this.screen = el('div', 'ipd-screen');
+      this.screen.append(this.stage, this.bigPlay, this.chapter);
+      this.list = el('ol', 'ipd-list');
+      const side = el('div', 'ipd-side');
+      side.append(head, this.list);
+      this.sayText = el('p', 'ipd-say');
+      this.sayText.setAttribute('aria-live', 'polite');
+      this.btnNext.classList.add('ipd-next');
+      this.btnMenu.setAttribute('aria-haspopup', 'true');
+      this.btnFull.classList.add('ipd-full');
+      this.dock = el('div', 'ipd-dock');
+      this.ctl = el('div', 'ipd-ctl');
+      this.ctl.append(this.sayText);
+      this.nav = nav;
+      r.append(side, this.screen, this.dock);
+      this.placeControls(false);
+    }
+
+    // 제어기를 화면 위에 겹쳐 두거나(원래 방식) 화면 아래 줄에 둔다
+    placeControls(over) {
+      if (this.over === over) return;
+      this.over = over;
+      this.root.classList.toggle('is-over', over);
+      this.dock.hidden = over;
+      if (over) {
+        const [tl, tr, bl] = this.bars;
+        tl.append(this.btnHome, this.nav); tr.append(this.btnFull); bl.append(this.btnMenu);
+        this.screen.append(this.timeline, tl, tr, bl, this.menu);
+      } else {
+        this.bars.forEach((b) => b.remove());
+        this.ctl.append(this.nav);
+        this.dock.append(this.btnMenu, this.timeline, this.btnFull, this.ctl, this.menu);
+      }
+    }
+
+    // 폭에 맞춘다. 좁으면(모바일) 제품 화면 칸을 세로로 키우고, 화면 그림은 빈 곳 없이 칸을 덮는 크기로 둔다
+    fitDesign() {
+      const r = this.root, a = this.flow.aspectRatio || 0.5625, W = r.clientWidth;
+      if (!W) return;
+      this.narrow = W <= 640;
+      r.classList.toggle('is-narrow', this.narrow);
+      r.style.fontSize = clamp(W / 76, 14, 17) + 'px';
+      r.style.setProperty('--ipd-a', String(a));
+      this.screen.style.aspectRatio = String(1 / (this.narrow ? Math.max(a, 1.12) : this.design.layout === 'story' ? Math.max(a, 0.62) : a));
+      const w = this.stage.clientWidth, h = this.stage.clientHeight, cw = Math.max(w, h / a);
+      // 제품 화면 칸이 좁으면(모바일, 태블릿의 이야기 배치) 제어기가 화면을 많이 가리므로 늘 아래에 둔다
+      this.placeControls(this.design.guide === 'bubble' && this.design.controls !== 'below' && w > 640);
+      this.cover = [cw / w, (cw * a) / h];
+      for (const n of [this.canvas, this.hotspots]) { n.style.width = cw + 'px'; n.style.height = cw * a + 'px'; }
+      if (!this.current) return;
+      const st = this.current;
+      this.setTransform(st.type === 'image' && !this.motion ? this.focus(st) : st.type === 'chapter' ? null : this.glance(st));
+      if (this.hotspots.childElementCount) this.renderHotspots(st, this.view.L);
+    }
+
+    // 이 단계에서 보여 줄 자리와 배율. 모바일에서는 만든 사람이 정한 확대보다 글자가 읽히는 크기를 먼저 지킨다
+    focus(step) {
+      const h = step.hotspots && step.hotspots[0];
+      if (!h) return step.zoom;
+      if (!this.narrow) return step.zoom || { level: 1, x: h.x, y: h.y };
+      const w = this.stage.clientWidth, H = this.stage.clientHeight, cw = w * this.cover[0], ch = H * this.cover[1];
+      const one = cw / ((step.size && step.size.width) || 1568); // 확대하지 않았을 때 제품 글자가 줄어드는 비율
+      const b = (!h.pinned && (h.box || h.mark || h.ref)) || { x: h.x, y: h.y, w: 0, h: 0 };
+      const whole = Math.min(b.w ? (w * 0.9) / (b.w * cw) : 9, b.h ? (H * 0.55) / (b.h * ch) : 9); // 요소 전체가 들어오는 배율
+      const L = Math.max(1, 0.64 / one, Math.min(whole, Math.max((step.zoom && step.zoom.level) || 1, 0.82 / one)));
+      // 다 들어오지 않는 넓은 요소는 글이 시작하는 왼쪽 위부터 보여 준다
+      const x = b.w * cw * L > w * 0.94 ? b.x + (w / 2 - 14) / (cw * L) : b.x + b.w / 2;
+      const y = b.h * ch * L > H * 0.6 ? b.y + (H / 2 - 14) / (ch * L) : b.y + b.h / 2 + (this.design.guide === 'bubble' ? (H * 0.14) / (ch * L) : 0);
+      return { level: L, x, y };
+    }
+
+    // 영상이 흐르는 동안 볼 자리: 확대는 풀고, 도착할 단계의 볼 곳 쪽을 보여 준다
+    glance(step) {
+      let to = step;
+      while (to && to.type !== 'image') to = this.steps.get(this.order[to.index + 1]);
+      const f = to && this.focus(to);
+      return f ? { level: 1, x: f.x, y: f.y } : null;
+    }
+
+    // 아래 줄과 단계 목록
+    renderDock(step) {
+      const pos = this.pos.get(step.id), r = this.root, one = (s) => (s || '').replace(/\s*\n\s*/g, ' ');
+      const label = (s) => s && s.hotspots && s.hotspots[0] && s.hotspots[0].label;
+      r.classList.toggle('is-chapter', !pos);
+      r.classList.toggle('is-start', step.id === (this.flow.startStepId || this.order[0]));
+      if (pos) {
+        // 전환 영상이 흐르는 동안에는 도착할 단계의 설명을 미리 보여 준다
+        this.sayText.textContent = one(label(step) || label(this.steps.get(pos.run[pos.n - 1])) || '시연 영상');
+        const play = !!(step.hotspots && step.hotspots[0] && step.hotspots[0].icon === 'play');
+        this.btnNext.replaceChildren(icon(play ? 'play' : 'next'));
+        this.btnNext.setAttribute('aria-label', play ? '시연 영상 재생' : '다음');
+        this.btnNext.title = play ? '시연 영상 재생' : '다음';
+      }
+      if (this.design.layout !== 'story') return;
+      const items = pos ? pos.run.map((id) => [id, one(label(this.steps.get(id))) || '시연 영상', id === pos.run[pos.n - 1]])
+        : this.flow.steps.filter((s) => s.type === 'chapter' && s.menu && s.id !== 'main').map((s) => [s.id, s.menu, s.id === step.id]);
+      this.list.replaceChildren(...items.map(([id, text, now]) => {
+        const li = el('li'), b = el('button', null, text);
+        b.type = 'button';
+        if (now) b.setAttribute('aria-current', 'step');
+        b.addEventListener('click', () => this.go(id));
+        li.append(b);
+        return li;
+      }));
+      // 지금 단계가 목록 안에서 보이게 한다(페이지는 움직이지 않는다)
+      const cur = this.list.querySelector('[aria-current]');
+      if (cur) this.list.scrollTop = cur.offsetTop - this.list.clientHeight / 2 + cur.offsetHeight / 2;
+    }
+
+    // 볼 곳 테두리와 말풍선. 핀을 손으로 옮긴 단계와 요소를 고르지 않은 단계는 동그란 점으로 가리킨다
+    renderMark(step, h, go) {
+      const L = this.view.L, w = this.stage.clientWidth * this.cover[0], H = this.stage.clientHeight * this.cover[1];
+      const b = !h.pinned && (h.box || h.mark || h.ref);
+      const ring = el('button', 'ipd-ring' + (b ? '' : ' is-dot') + (h.style === 'pulsating' ? ' is-press' : ''));
+      ring.type = 'button';
+      ring.setAttribute('aria-label', h.icon === 'play' ? '시연 영상 재생' : '표시된 곳을 눌러 다음 단계로');
+      ring.addEventListener('click', go);
+      const px = (b ? (h.box ? 0 : 4) : 10) / (w * L), py = (b ? (h.box ? 0 : 3) : 10) / (H * L);
+      const q = b || { x: h.x, y: h.y, w: 0, h: 0 };
+      this.mark = { x: q.x - px, y: q.y - py, w: q.w + px * 2, h: q.h + py * 2 };
+      for (const [k, v] of [['left', this.mark.x], ['top', this.mark.y], ['width', this.mark.w], ['height', this.mark.h]]) ring.style[k] = v * 100 + '%';
+      ring.style.setProperty('--inv', String(1 / L));
+      this.hotspots.append(ring);
+    }
+
+    // 말풍선 자리: 정한 쪽 → 반대쪽 → 아래·위·오른쪽·왼쪽 순서로, 칸 안에 들어오고 볼 곳을 덮지 않는 첫 자리
+    placeBubble(h, call) {
+      const { tx, ty, L } = this.view, W = this.stage.clientWidth, H = this.stage.clientHeight;
+      const cw = W * this.cover[0] * L, ch = H * this.cover[1] * L, ox = (W * tx) / 100, oy = (H * ty) / 100, m = 10, g = 12;
+      const w = call.offsetWidth, q = call.offsetHeight, k = this.mark;
+      const l = clamp(ox + k.x * cw, 0, W), t = clamp(oy + k.y * ch, 0, H), R = clamp(ox + (k.x + k.w) * cw, 0, W), B = clamp(oy + (k.y + k.h) * ch, 0, H);
+      const side = clamp((t + B) / 2 - 26, m, Math.max(m, H - q - m)), mid = clamp((l + R) / 2 - Math.min(w / 2, 90), m, Math.max(m, W - w - m));
+      const at = { right: [R + g, side], left: [l - w - g, side], bottom: [mid, B + g], top: [mid, t - q - g] };
+      // 화면 위에 뜨는 제어기 자리는 비워 둔다(타임라인은 숨어 있어도 마우스를 옮기면 나타난다)
+      const bars = this.over ? [...this.bars.filter((b) => b.offsetWidth), ...(this.timeline.offsetHeight ? [this.timeline] : [])].map((b) => [b.offsetLeft - 6, b.offsetTop - 6, b.offsetLeft + b.offsetWidth + 6, b.offsetTop + b.offsetHeight + 6]) : [];
+      const hit = ([x, y]) => bars.some(([a, b, c, d]) => x < c && x + w > a && y < d && y + q > b);
+      const order = [h.direction, { right: 'left', left: 'right', top: 'bottom', bottom: 'top' }[h.direction], 'bottom', 'top', 'right', 'left'];
+      const ok = order.find((d) => at[d] && at[d][0] >= m && at[d][0] + w <= W - m && at[d][1] >= m && at[d][1] + q <= H - m && !hit(at[d]));
+      let spot = ok && at[ok];
+      if (!spot) {
+        // 볼 곳이 커서 어디에도 자리가 없으면 가장 적게 덮는 자리를 고른다
+        const over = ([x, y]) => Math.max(0, Math.min(x + w, R) - Math.max(x, l)) * Math.max(0, Math.min(y + q, B) - Math.max(y, t));
+        const inside = ([x, y]) => [clamp(x, m, Math.max(m, W - w - m)), clamp(y, m, Math.max(m, H - q - m))];
+        spot = [[(W - w) / 2, H], ...Object.values(at), [W, H], [0, H], [W, 0]].map(inside).map(([x, y]) => [x, this.over ? clamp(y, m + 44, Math.max(m + 44, this.timeline.offsetTop - q - m)) : y]).sort((a, b) => hit(a) - hit(b) || over(a) - over(b))[0];
+      }
+      call.style.left = spot[0] - (ox + h.x * cw) + 'px';
+      call.style.top = spot[1] - (oy + h.y * ch) + 'px';
     }
 
     // 색을 바꾼다. accent: 강조색, surface: 말풍선·조작 버튼의 판 색, highlight: 눌러야 할 요소에 까는 배경색.
@@ -257,6 +425,7 @@
       const pos = this.pos.get(step.id);
       this.count.textContent = pos ? `${pos.n} / ${pos.total}` : '';
       this.count.hidden = !pos;
+      if (this.design) this.renderDock(step);
       this.preload(step);
       this.root.dispatchEvent(new CustomEvent('ipd:step', { detail: { id: step.id } }));
     }
@@ -410,7 +579,7 @@
     showFilm(step, pl) {
       this.chapter.classList.remove('is-on');
       this.hotspots.innerHTML = '';
-      const hold = this.unzoomWait(), t00 = performance.now();
+      const hold = this.unzoomWait(step), t00 = performance.now();
       const v = this.ensureFilm();
       const token = this.motion = { step, from: pl.from, to: step.at, held: false };
       const alive = () => this.motion === token;
@@ -595,10 +764,10 @@
 
     // 확대된 화면에서 영상으로 넘어갈 때, 확대가 풀리는 움직임과 영상 속 움직임이 겹치면 덜컥거려 보인다.
     // 확대가 거의 풀릴 때까지(0.7초 곡선의 대부분이 끝나는 0.48초) 영상을 첫 장면에 세워 둘 시간(ms)을 돌려준다
-    unzoomWait() {
+    unzoomWait(step) {
       const zoomed = !!(this.view && this.view.L > 1.01);
       const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      this.setTransform(null);
+      this.setTransform(this.design ? this.glance(step) : null);
       return zoomed && !still ? 480 : 0;
     }
 
@@ -607,9 +776,11 @@
       const x = zoom ? zoom.x : 0.5;
       const y = zoom ? zoom.y : 0.5;
       // 초점(x,y)을 화면 중앙에 두되 가장자리 밖으로 밀리지 않게 제한
-      const tx = clamp(50 - x * 100 * L, 100 - 100 * L, 0);
-      const ty = clamp(50 - y * 100 * L, 100 - 100 * L, 0);
-      const t = `translate(${tx}%, ${ty}%) scale(${L})`;
+      // 화면 그림이 칸보다 크면(kw·kh > 1, 배치를 고른 쇼케이스의 모바일·이야기) 그만큼 더 움직일 수 있다. tx·ty 는 칸 크기에 대한 %
+      const [kw, kh] = this.cover || [1, 1];
+      const tx = clamp(50 - x * 100 * kw * L, 100 - 100 * kw * L, 0);
+      const ty = clamp(50 - y * 100 * kh * L, 100 - 100 * kh * L, 0);
+      const t = `translate(${tx / kw}%, ${ty / kh}%) scale(${L})`;
       this.canvas.style.transform = t;
       this.hotspots.style.transform = t;
       this.view = { tx, ty, L };
@@ -619,7 +790,7 @@
     // 영상 스텝: 소리 없이 자동 재생하고, 끝나면 핫스팟을 띄우거나(있을 때) 다음 스텝으로 넘어간다
     showVideo(step) {
       this.chapter.classList.remove('is-on');
-      const hold = this.unzoomWait(), t0 = performance.now();
+      const hold = this.unzoomWait(step), t0 = performance.now();
       this.hotspots.innerHTML = '';
       const old = [...this.canvas.children];
       let v = this.vcache && this.vcache.get(step.src);
@@ -645,7 +816,7 @@
       if (step.play) { v.classList.add('is-play'); v.addEventListener('click', (e) => { e.stopPropagation(); this.togglePlay(); }); }
       // 핫스팟이 있으면 재생 중에도 떠 있고 사람이 눌러야 넘어간다. 없으면 끝나고 자동으로 넘어간다
       const hasSpots = !!(step.hotspots && step.hotspots.length);
-      if (hasSpots) this.renderHotspots(step, 1);
+      if (hasSpots) this.renderHotspots(step, this.design ? this.view.L : 1);
       const done = () => {
         if (!alive() || hasSpots) return;
         this.go(step.next || this.nextId(step), false);
@@ -687,7 +858,7 @@
       // 영상 한 편 방식: 영상을 이 스텝의 지점에 미리 맞춰 둔다(다음으로 넘길 때 바로 재생되게)
       const f = this.film;
       if (f && step.at != null && f.readyState >= 1 && Math.abs(f.currentTime - step.at) > 0.05) { try { f.currentTime = step.at; } catch (e) {} }
-      const L = this.setTransform(step.zoom);
+      const L = this.setTransform(this.design ? this.focus(step) : step.zoom);
       this.renderHotspots(step, L);
     }
 
@@ -696,7 +867,8 @@
       (step.hotspots || []).forEach((h) => {
         // 눌러야 할 요소 위에 까는 옅은 배경. 그 자리를 직접 눌러도 다음 스텝(보통 화면 전환 영상)으로 넘어간다.
         // 이미지와 같이 확대되므로 모서리 둥글기만 역스케일로 보정한다
-        if (h.box) {
+        if (this.design) this.renderMark(step, h, (e) => { e.stopPropagation(); this.go(h.target || step.next || this.nextId(step)); });
+        else if (h.box) {
           const box = el('button', 'ipd-box');
           box.type = 'button';
           box.setAttribute('aria-label', '여기를 눌러 다음 단계로');
@@ -708,8 +880,9 @@
           box.style.setProperty('--inv', String(1 / L));
           this.hotspots.append(box);
         }
+        if (this.design && this.design.guide !== 'bubble') return; // 한 줄·미니: 설명은 아래 줄에 나온다
         const wrap = el('div', 'ipd-hs');
-        wrap.dataset.dir = h.direction || 'right';
+        wrap.dataset.dir = this.design ? 'free' : h.direction || 'right';
         wrap.dataset.style = h.style || 'callout';
         wrap.style.left = h.x * 100 + '%';
         wrap.style.top = h.y * 100 + '%';
@@ -738,7 +911,7 @@
         nx.addEventListener('click', go);
         foot.append(nx);
         call.append(foot);
-        wrap.append(dot, call);
+        if (this.design) wrap.append(call); else wrap.append(dot, call);
         this.hotspots.append(wrap);
       });
       this.placeCallouts();
@@ -747,6 +920,7 @@
     // 첫 단계에서는 진행 막대가 방금 나타났을 수 있다. 크기와 위치를 그린 다음 재고,
     // 숨김 애니메이션 중에도 마우스를 옮기면 나타날 높이는 남겨 둔다.
     placeCallouts() {
+      if (this.design) { this.hotspots.querySelectorAll('.ipd-callout').forEach((call, i) => this.placeBubble(this.current.hotspots[i], call)); return; }
       const bottom = this.timeline.offsetHeight ? this.timeline.offsetTop : this.stage.clientHeight;
       this.hotspots.querySelectorAll('.ipd-callout').forEach((call, i) => {
         this.keepInside(this.current.hotspots[i], call, bottom);

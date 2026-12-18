@@ -244,13 +244,13 @@ node engine/embed.mjs .work/lesson --site=../my-site/public --page=index.html --
 | 미리보기가 열리지 않습니다. | 기본 포트 `4310`이 사용 중이면 다른 포트가 배정됩니다. 터미널에 표시된 주소를 여세요. 실습이 끝나면 해당 터미널에서 `Ctrl+C`를 눌러 종료합니다. |
 
 <details>
-<summary>MCP 도구 13개와 역할</summary>
+<summary>MCP 도구 15개와 역할</summary>
 
 | 단계 | 도구 | 결과 |
 | --- | --- | --- |
 | 준비 | `productshow_playbook` · `productshow_reference` · `productshow_doctor` | 제작 절차, 설정 형식, 실행 환경 확인 |
-| 탐색 | `productshow_init` · `productshow_session` · `productshow_explore` | 작업 폴더, 로그인 세션, 메뉴와 화면별 요소 |
-| 제작 | `productshow_capture` · `productshow_theme` · `productshow_build` | 화면·영상과 요소 위치, 색상, 재생 파일 |
+| 탐색 | `productshow_init` · `productshow_session` · `productshow_explore` · `productshow_scenes` | 작업 폴더, 로그인 세션, 메뉴와 화면별 요소, 데모에 넣을 장면과 이야기 |
+| 제작 | `productshow_draft` · `productshow_capture` · `productshow_theme` · `productshow_build` | 문구만 채우면 되는 초안, 화면·영상과 요소 위치, 색상, 재생 파일 |
 | 검수 | `productshow_check` · `productshow_shots` | 자동 검사 보고서와 단계별 확인 이미지 |
 | 편집·배치 | `productshow_editor` · `productshow_embed` | 미리보기와 에디터 주소, 사이트에 들어갈 파일과 코드 |
 
