@@ -118,7 +118,7 @@ export const review = (dirArg, { apply = false } = {}) => {
   // 시험 환경 표시
   const marks = texts.length ? envMarks(texts) : { sure: [], maybe: [] };
   for (const w of marks.maybe) questions.push({ ask: `모든 화면에 '${w}' 이(가) 있다. 시험 환경 표시라면 showcase.json 의 mask 에 ${JSON.stringify(maskRule(w))} 를 적는다` });
-  const host = hostRule(sc.base || sc.cfg.product.url, texts), rules = [...marks.sure.map(maskRule), ...(host ? [host] : [])];
+  const host = sc.cfg.product.url && hostRule(sc.base, texts), rules = [...marks.sure.map(maskRule), ...(host ? [host] : [])];
   if (rules.length && apply) {
     const raw = readRaw(sc);
     raw.mask = [...(raw.mask || []), ...rules.filter((r) => !(raw.mask || []).some((x) => x[0] === r[0]))];

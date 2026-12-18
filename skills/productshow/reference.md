@@ -13,7 +13,16 @@
   index.html        미리보기 페이지 (없을 때만 만든다)
   embed.html        액자 방식으로 넣을 때 쓰는 한 장짜리
   .work/            작업 기록: 둘러보기 결과, 점검 기록, 확인용 사진, 백업 (공개하지 않는다)
+    private.json    제품 주소, 바꿀 이름(mask), 금지어(sensitive)           ← 도구가 showcase.json 에서 옮겨 둔다
+    blocked.json    찍을 때 막은 요청의 주소
 ```
+
+**밖에 나가면 안 되는 설정은 `.work/private.json` 에 있다.** `product.url`, `product.hostMustMatch`, `mask`, `sensitive` 가 그렇다. 바꾸기 전 이름과 제품 서버 주소가 그대로 적히기 때문이다.
+
+- 새로 적을 때는 아래처럼 `showcase.json` 에 적는다. 도구가 다음에 읽을 때 `private.json` 으로 옮기고 `showcase.json` 에서는 지운다. 사라진 것이 아니다
+- 이미 있는 `mask` 에 더해진다. 같은 정규식을 다시 적으면 새로 적은 것으로 바뀐다. 빼려면 `private.json` 에서 지운다
+- 완성본을 남에게 넘기거나 웹에 올릴 때는 폴더째 주지 말고 `productshow_embed` 로 필요한 파일만 복사한다
+- `.work/` 없이 받은 폴더도 엮기와 에디터는 된다. 다시 찍으려면 `product.url` 을 다시 적는다
 
 ## 1. 맨 위 설정
 

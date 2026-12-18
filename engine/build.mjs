@@ -2,13 +2,20 @@
 // 실행: node engine/build.mjs <쇼케이스 폴더>
 // 핀 좌표는 손으로 적지 않는다. 단계에 "어느 화면의 어느 요소"만 적으면 위치는 meta.json 에서 가져온다.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadShowcase, resolveTheme, ROOT, say, syncPlayer } from './lib.mjs';
+import { keepBlocked, loadShowcase, resolveTheme, ROOT, say, syncPlayer } from './lib.mjs';
 
 export const build = (dirArg) => {
   const sc = loadShowcase(dirArg);
   const { cfg, dir } = sc;
+  // 예전에 찍은 meta.json 에는 막은 요청(제품 서버 주소)이 들어 있다. 작업 폴더로 옮긴다
+  for (const set of existsSync(join(dir, 'assets')) ? readdirSync(join(dir, 'assets')) : []) {
+    const p = join(dir, 'assets', set, 'meta.json'); if (!existsSync(p)) continue;
+    const { blocked, ...meta } = JSON.parse(readFileSync(p, 'utf8')); if (!blocked) continue;
+    if (blocked.length) keepBlocked(sc, { [set]: blocked });
+    writeFileSync(p, JSON.stringify(meta, null, 2));
+  }
   const W = cfg.browser.viewport.width, H = cfg.browser.viewport.height;
   const r = (n) => Math.round(n * 10000) / 10000;
   const size = { width: W, height: H };

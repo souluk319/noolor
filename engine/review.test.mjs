@@ -84,7 +84,7 @@ test('이름 후보는 스스로 정하지 않고 묻고, 시험 환경 표시�
   const r = review(dir, { apply: true });
   assert.equal(r.questions.length, 1); assert.equal(r.todo.length, 0);   // 건수만 바뀐 글자는 문제가 아니다
   review(dir, { apply: true });
-  assert.deepEqual(json(dir, 'showcase.json').mask, [maskRule('STAGING')]);   // 두 번 불러도 한 번만 적는다
+  assert.deepEqual(json(dir, '.work/private.json').mask, [maskRule('STAGING')]);   // 두 번 불러도 한 번만 적는다
 });
 
 test('가리킨 글자가 달라졌으면 사진으로 확인하게 알린다', () => {

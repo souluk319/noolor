@@ -3,13 +3,14 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from './build.mjs';
-import { loadShowcase, PALETTES, readRaw, resolveTheme, saveShowcase, syncPlayer } from './lib.mjs';
+import { loadShowcase, PALETTES, resolveTheme, saveShowcase, syncPlayer } from './lib.mjs';
 
 export const editorApi = (dirArg) => {
   // 에디터 미리보기는 쇼케이스 폴더의 재생기 사본을 싣는다. 예전에 엮은 폴더면 사본이 옛 판이라 배치·색 배합이 미리보기에 안 나오므로 먼저 맞춘다
   try { syncPlayer(loadShowcase(dirArg).dir); } catch { /* 쇼케이스 폴더가 아니면 열 때 알린다 */ }
   let backedUp = false;
-  const open = () => { const sc = loadShowcase(dirArg); return { sc, raw: readRaw(sc) }; };
+  // 에디터는 showcase.json 만 다룬다. 제품 주소와 바꿀 이름(작업 폴더의 private.json)은 화면에 보내지도, 되돌리기 기록에 넣지도 않는다
+  const open = () => { const sc = loadShowcase(dirArg); return { sc, raw: JSON.parse(readFileSync(sc.file, 'utf8')) }; };
   // 되돌리기 기록: 고치기 전·후의 파일 내용과 그때 보던 단계. 단계 id 가 순서 번호라 반대 동작을 만들지 않고 파일째 바꾼다.
   // 에디터가 켜져 있는 동안만 갖는다
   let past = [], future = [], last = null, typing = null;
