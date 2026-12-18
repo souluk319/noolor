@@ -232,3 +232,20 @@ test('한 번에: 제품 서버가 잠깐 응답하지 않으면 기다렸다 �
   const ai = { pickFocus: async () => ['가'], writePlan: async () => ({ chapters: [] }), fillPlan: async () => {}, lookPlan: async () => ({ fixes: [], cannot: [] }), sweepNames: async () => ({ names: [], nameSets: [], left: [] }) };
   assert.ok((await auto(dir, { run, ai, log: () => {}, wait: async (s) => { waits.push(s); } })).ok); assert.deepEqual(waits, [60]);
 });
+test('시험용 이름: 대문자 머리글 + 숫자(주문·기록 번호)는 날짜가 붙은 이름으로 보지 않는다', () => {
+  assert.deepEqual(testNames('PD-1031 INV-2024 build-1031 oci-fresh-1013-p'), ['build-1031', 'oci-fresh-1013-p']);
+});
+test('시험용 이름 정리: 누를 곳에 쓰인 이름도 묻고, 시험용이라고 한 것만 바꿀 수 없어 남긴다', async () => {
+  const plan = { flows: [{ id: 'main', chapters: [{ name: 'a', steps: [] }] }] };
+  const run = async (reply) => {
+    const dir = make({ '.work/scenes/scenes.json': scenes, 'plan.json': plan });
+    const raw = JSON.parse(readFileSync(join(dir, 'showcase.json'), 'utf8')); raw.sets = [{ name: 'main-1', steps: [{ press: 'text=qa-order-7-a' }] }]; writeFileSync(join(dir, 'showcase.json'), JSON.stringify(raw));
+    mkdirSync(join(dir, '.work/text/main-1'), { recursive: true }); writeFileSync(join(dir, '.work/text/main-1/01-start.txt'), 'qa-order-7-a\t대구');
+    let asked = []; const r = await sweepNames(dir, async (q) => { asked.push(q.prompt); return reply; });
+    return { r, asked, mask: JSON.parse(readFileSync(join(dir, 'showcase.json'), 'utf8')).mask || [] };
+  };
+  const kept = await run({ names: [], keep: ['qa-order-7-a'] });
+  assert.ok(kept.asked.some((p) => p.includes('qa-order-7-a'))); assert.deepEqual(kept.r.left, []);
+  const named = await run({ names: [{ from: 'qa-order-7-a', to: 'order-7' }], keep: [] });
+  assert.deepEqual(named.r.left, ['qa-order-7-a']); assert.deepEqual(named.r.names, []); assert.equal(named.mask.length, 0);
+});

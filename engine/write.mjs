@@ -179,7 +179,9 @@ export const fillPlan = async (dir, ask = askClaude) => {
 // 다 만든 단계 사진을 보고 고친다. 바꾼 챕터 번호를 돌려준다
 // 시험하다 남긴 이름: 붙임표로 이은 이름 가운데 qa·poc·이슈 번호·날짜·긴 난수가 붙은 것만 후보로 본다. 공개 취약점 번호는 뺀다.
 const LEFT = /(^|[-_.])(qa|qc|poc|fixtures?|tests?|testing|tmp|temp|dummy|staging|stg|e2e|demo|audit)([-_.]|$)|(^|[-_.])(issue|jira|bug|qc|[a-z]{1,2})-?\d+[-_.]|[-_.]\d{6,8}([-_.]|$)|-(0[1-9]|1[0-2])([0-2]\d|3[01])([-_.]|$)|[-_.](?=[a-f]*\d)[0-9a-f]{12,}([-_.]|$)/i;
-export const testNames = (text) => [...new Set([...text.matchAll(/(?<![\w@/.:-])[a-z][\w.]*(?:-[\w.]+)+(?![\w@/:-])/gi)].map((m) => m[0]))].filter((n) => LEFT.test(n) && !/^(cve|ghsa|sha\d*)-/i.test(n));
+export const testNames = (text) => [...new Set([...text.matchAll(/(?<![\w@/.:-])[a-z][\w.]*(?:-[\w.]+)+(?![\w@/:-])/gi)].map((m) => m[0]))].filter((n) => LEFT.test(n) && !/^(cve|ghsa|sha\d*)-/i.test(n) && !RECORD.test(n));
+// 대문자 짧은 머리글 + 숫자(PD-1031, INV-2024)는 제품의 주문·기록 번호 꼴이다. -1031 을 날짜로 읽지 않는다
+const RECORD = /^[A-Z]{1,4}-\d{3,}$/;
 // 긴 난수·날짜가 붙은 패키지 이름(pkg:npm/…@1.0.0)과, 시험 표시나 난수가 든 짧은 한 줄(시험용 정책 이름)도 후보다.
 // 공개 패키지(test-exclude)도 걸릴 수 있다. 바꿀지 둘지는 AI 가 하나씩 정한다
 const HASH = /(^|[-_. ])(?=[a-f]*\d)(?=\d*[a-f])[0-9a-f]{7,}([-_. ]|$)|-\d{6,8}(-|$)/i;
@@ -233,18 +235,20 @@ export const sweepNames = async (dir, ask = askClaude) => {
   const { sc, file } = open(dir), f = read(file).flows[0], sets = f.chapters.map((_, i) => `${f.id}-${i + 1}`), texts = shotTexts(sc, sets), all = texts.join('\n');
   const used = shape(JSON.stringify([sc.cfg.sets, f])), done = [...(sc.cfg.mask || []).map((m) => m[2]), ...keptNames(sc)];
   const found = [testPackages, testImages, testNames].flatMap((g) => g(all)), lines = testLines(all).filter((l) => !found.some((n) => l.includes(n)));
-  const open0 = [...new Set([...found, ...lines])].filter((n) => !done.includes(n)), fixed = open0.filter((n) => used.includes(shape(n))), pool = open0.filter((n) => !fixed.includes(n)).slice(0, 80);
-  if (!pool.length) return { names: [], nameSets: [], left: fixed };
+  // 누를 곳에 쓰인 이름(fixed)은 바꿀 수 없지만, 시험용인지는 똑같이 묻는다. 시험용이라고 한 것만 남긴다(주문 번호처럼 제품의 이름이면 둔다)
+  const open0 = [...new Set([...found, ...lines])].filter((n) => !done.includes(n)), fixed = open0.filter((n) => used.includes(shape(n))), pool = open0.slice(0, 80);
+  if (!pool.length) return { names: [], nameSets: [], left: [] };
   const where = (n) => flat((all.split('\n').find((l) => l.includes(n)) || '').slice(0, 120)), rest = (x) => pool.filter((n) => !(x.keep || []).includes(n) && !(x.names || []).some((v) => v.from === n));
   let asked = 0;
   const r = await until(ask, { cwd: sc.work, system: RULES, schema: obj({ names: arr(obj({ from: S, to: S })), keep: arr(S) }), prompt: `${about(sc)}\n\n데모에 찍힌 화면의 글자에서 시험하다 남긴 것처럼 보이는 이름을 모았다. 후보를 하나도 빼지 말고 names(바꾼다)나 keep(둔다) 가운데 하나에 넣는다. 사진은 열지 않는다.\n- 이슈 번호, 날짜, 난수, test·qa·qc·staging 같은 표시가 붙어 내부에서 시험하려고 지은 이름은 names 에 from(후보 그대로)과 실제 업무에서 쓸 법한 예시 이름 to 를 적는다. 종류를 알 수 있는 말(npm, maven, proxy 등)은 살리고, 이름마다 다르게, 영문 소문자와 붙임표만으로 30자 안에서 짓는다. 빈칸이 든 이름은 같은 말의 짧은 이름으로 바꾼다. 사람이나 회사 이름을 지어 넣지 않는다\n- 널리 쓰이는 공개 패키지나 제품이 원래 쓰는 말은 keep 에 적는다\n\n후보와 나온 줄:\n${pool.map((n) => `- '${n}' · ${where(n)}`).join('\n')}` },
     (x) => [...nameIssues(x.names || [], pool, all), ...(asked++ < 2 && rest(x).length ? [`names 에도 keep 에도 없는 후보: ${rest(x).slice(0, 30).join(', ')}`] : [])]);
+  const stuck = r.names.filter((v) => fixed.includes(v.from)).map((v) => v.from); r.names = r.names.filter((v) => !fixed.includes(v.from));
   if (r.names.length) {
     const raw = read(sc.file); copyFileSync(sc.file, join(sc.work, `showcase-${stamp()}.json`));
     raw.mask = [...(raw.mask || []), ...r.names.map((v) => nameRule(v.from, v.to))]; writeFileSync(sc.file, JSON.stringify(raw, null, 2) + '\n');
   }
   writeFileSync(keepFile(sc), JSON.stringify([...new Set([...keptNames(sc), ...(r.keep || []).filter((n) => pool.includes(n))])]));
-  return { names: r.names, nameSets: sets.filter((_, i) => r.names.some((v) => texts[i].includes(v.from))), left: [...fixed, ...rest(r)] };
+  return { names: r.names, nameSets: sets.filter((_, i) => r.names.some((v) => texts[i].includes(v.from))), left: [...stuck, ...rest(r).filter((n) => !stuck.includes(n))] };
 };
 
 export const lookPlan = async (dir, ask = askClaude) => {
