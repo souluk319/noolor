@@ -300,6 +300,12 @@ if (full) {
   const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
   ok('색 배합: 8종 × 배치 3종 글자 대비 4.5:1 이상, 예전 쇼케이스는 그대로', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
 }
+// 에디터: 단계 고치기·되돌리기, 보여 주는 방식·색 배합, 두 편집 화면(클래식·새 화면)과 모바일 폭
+if (full) {
+  const r = spawnSync(process.execPath, ['--test', ...['editor-step', 'editor-history', 'editor-look'].map((n) => join(ROOT, 'engine', n + '.test.mjs'))], { encoding: 'utf8', cwd: ROOT });
+  const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
+  ok('에디터: 고치기·되돌리기·보여 주는 방식·색 배합, 두 화면 같은 기능', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
+}
 // 영상 부품: 로딩 구간 빼기와 누름 표시(각각 견본 앱을 따로 띄워 본다)
 {
   const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'clip-loading.test.mjs'), join(ROOT, 'engine', 'clip-cursor.test.mjs')], { encoding: 'utf8', cwd: ROOT });

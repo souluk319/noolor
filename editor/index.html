@@ -12,7 +12,7 @@
   body { font: 14px/1.5 "Pretendard", "Noto Sans KR", system-ui, sans-serif; color: var(--ink); background: var(--bg); display: grid; grid-template-columns: 264px minmax(0, 1fr) 320px; grid-template-rows: 52px minmax(0, 1fr); }
   header { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
   header strong { font-size: 15px; }
-  header select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  header select { min-width: 0; max-width: 340px; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   header .sp { flex: 1; }
   header .hist { display: flex; gap: 2px; }
   header .hist button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
@@ -58,10 +58,65 @@
   .sw { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .sw button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
   .muted { color: var(--mute); font-size: 12px; }
+  /* 머리글: 로고, 화면 종류·미리보기 폭 고르기 */
+  header .logo { display: flex; align-items: center; flex: none; padding-right: 14px; margin-right: 2px; border-right: 1px solid var(--line); }
+  header .logo img { height: 20px; display: block; }
+  header .tog { display: flex; padding: 2px; border-radius: 9px; background: #f1f2f4; }
+  header .tog button { padding: 4px 10px; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 13px; color: var(--mute); cursor: pointer; }
+  header .tog button.on { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  #stage.mobile { max-width: 390px; }
+  .tabs { display: none; }
+  /* 보여 주는 방식·색 */
+  .seg button:disabled { opacity: .35; cursor: default; }
+  .pals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .pals button { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+  .pals button.on { border-color: var(--pick); box-shadow: 0 0 0 1px var(--pick); font-weight: 600; }
+  .pals .dots { display: flex; flex: none; }
+  .pals .dots i { width: 14px; height: 14px; border-radius: 50%; margin-right: -4px; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2px rgba(0,0,0,.08); }
+  .pals .none { grid-column: 1 / -1; justify-content: center; color: var(--mute); }
+  .colors .auto { display: block; margin-top: 3px; padding: 0; border: 0; background: none; font: inherit; font-size: 11px; color: var(--mute); text-decoration: underline; cursor: pointer; }
+  .colors .auto:disabled { text-decoration: none; cursor: default; }
+
+  /* 새 화면: 작은 그림이 있는 단계 목록, 내용·디자인 탭, 부드러운 판 */
+  body[data-skin="new"] { --bg: #eef0ee; --line: #e2e5e3; --pick: #15171c; grid-template-columns: 300px minmax(0, 1fr) 340px; }
+  body[data-skin="new"] nav { padding: 10px 10px 24px; background: #f8f9f8; }
+  body[data-skin="new"] nav h3 { margin: 16px 8px 6px; font-size: 11px; letter-spacing: .04em; }
+  body[data-skin="new"] nav button { align-items: center; gap: 10px; padding: 6px; border-radius: 10px; }
+  body[data-skin="new"] nav button:hover { background: #eceeec; }
+  body[data-skin="new"] nav button.on { background: #fff; color: var(--ink); box-shadow: 0 0 0 1.5px var(--pick), 0 6px 16px -8px rgba(0,0,0,.25); }
+  body[data-skin="new"] nav button .n { display: none; }
+  body[data-skin="new"] nav button .th { flex: none; width: 72px; height: 40px; border-radius: 6px; background: #dfe3e0 center/cover no-repeat; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
+  body[data-skin="new"] nav button .t { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13px; line-height: 1.4; }
+  body[data-skin="new"] nav button.on .k { color: var(--mute); }
+  body[data-skin="new"] main { padding: 28px; }
+  body[data-skin="new"] #stage { border-radius: 16px; }
+  body[data-skin="new"] aside { padding: 0 18px 18px; }
+  body[data-skin="new"] .tabs { display: flex; gap: 4px; position: sticky; top: 0; z-index: 1; margin: 0 -18px 16px; padding: 12px 18px 0; background: var(--panel); border-bottom: 1px solid var(--line); }
+  body[data-skin="new"] .tabs button { padding: 8px 12px 10px; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-weight: 600; color: var(--mute); cursor: pointer; }
+  body[data-skin="new"] .tabs button.on { color: var(--ink); border-color: var(--pick); }
+  body[data-skin="new"] aside section { border: 0; padding-bottom: 6px; }
+  body[data-skin="new"] aside section[data-tab]:not(.on) { display: none !important; }
+  body[data-skin="new"] .seg button, body[data-skin="new"] .btn { border-radius: 999px; padding: 6px 13px; }
+  body[data-skin="new"] textarea, body[data-skin="new"] input[type=text] { border-radius: 10px; background: #fafbfa; }
+  body:not([data-skin="new"]) nav button .th { display: none; }
+
+  /* 좁은 폭(모바일): 한 줄로 쌓고, 단계 목록은 높이를 줄여 미리보기가 보이게 한다 */
+  @media (max-width: 900px) {
+    html, body { height: auto; }
+    body, body[data-skin="new"] { display: block; }
+    header { flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px; }
+    header .sp { display: none; }
+    header #flowSel { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+    header #pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    nav { max-height: 34vh; border-right: 0; border-bottom: 1px solid var(--line); }
+    main, body[data-skin="new"] main { padding: 12px; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
 </style>
 </head>
 <body>
 <header>
+  <a class="logo" href="https://github.com/souluk319/noolor" target="_blank" rel="noopener" aria-label="Noolor"><img src="/__editor/brand/noolor-logo-mix.svg" alt="Noolor"></a>
   <strong id="pname">쇼케이스 다듬기</strong>
   <select id="flowSel" aria-label="주제"></select>
   <div class="hist">
@@ -70,6 +125,8 @@
   </div>
   <span id="status">불러오는 중</span>
   <span class="sp"></span>
+  <div class="tog" id="view" role="group" aria-label="미리보기 폭"><button data-v="pc" class="on">PC</button><button data-v="mobile">모바일</button></div>
+  <div class="tog" id="skin" role="group" aria-label="편집 화면"><button data-v="classic">클래식</button><button data-v="new">새 화면</button></div>
   <a href="/" target="_blank" rel="noopener">미리보기 새 창으로 ↗</a>
 </header>
 <nav id="list" aria-label="단계 목록"></nav>
@@ -79,7 +136,8 @@
   <div class="warn" id="warn" hidden></div>
 </main>
 <aside>
-  <section id="stepBox" hidden>
+  <div class="tabs" id="tabs" role="tablist"><button data-t="content" class="on" role="tab">내용</button><button data-t="design" role="tab">디자인</button></div>
+  <section id="stepBox" data-tab="content" class="on" hidden>
     <h2 id="stepTitle">단계</h2>
     <label for="say">말풍선 문구 (한 줄 16자 안팎, 최대 3줄)</label>
     <textarea id="say" rows="3"></textarea>
@@ -97,7 +155,7 @@
     <div class="row" style="margin-top:6px"><button class="btn" id="add">이 화면에 설명 단계 넣기</button></div>
     <p class="muted" id="stepNote"></p>
   </section>
-  <section id="chBox" hidden>
+  <section id="chBox" data-tab="content" class="on" hidden>
     <h2>이 챕터</h2>
     <label for="why">제목 화면의 한 줄 (왜 필요한가)</label>
     <textarea id="why" rows="2"></textarea>
@@ -105,14 +163,27 @@
     <input type="text" id="closing">
     <div class="row" style="margin-top:10px"><button class="btn primary" id="saveCh">챕터 문구 저장</button></div>
   </section>
-  <section>
+  <section data-tab="design" id="lookBox">
+    <h2>보여 주는 방식</h2>
+    <label>배치</label>
+    <div class="row seg" id="layout"><button data-v="original">원래 방식</button><button data-v="remote">리모컨</button><button data-v="stage">무대</button><button data-v="story">이야기</button></div>
+    <label>설명 방식</label>
+    <div class="row seg" id="guide"><button data-v="bubble">말풍선</button><button data-v="line">한 줄</button><button data-v="mini">미니</button></div>
+    <div id="ctlRow"><label>제어기 자리</label>
+    <div class="row seg" id="controls"><button data-v="overlay">화면 위</button><button data-v="below">화면 아래</button></div></div>
+    <p class="muted" id="lookNote"></p>
+  </section>
+  <section data-tab="design" id="colorBox">
     <h2>색</h2>
-    <div class="colors">
+    <label>색 배합</label>
+    <div class="pals" id="pals"></div>
+    <div class="colors" id="custom" hidden style="margin-top:6px"></div>
+    <div class="colors" id="oldColors">
       <div><label for="accent">강조색</label><input type="color" id="accent"></div>
       <div><label for="surface">판 색</label><input type="color" id="surface"></div>
     </div>
     <div id="cands"></div>
-    <p class="muted">강조색은 핀·진행 표시·마우스를 올린 버튼에, 판 색은 말풍선과 조작 버튼 바탕에 쓰입니다.</p>
+    <p class="muted" id="colorNote"></p>
   </section>
 </aside>
 <script src="/player/player.js"></script>
@@ -151,6 +222,7 @@
       }
     });
     if (S.step && S.player.steps.has(S.step)) S.player.go(S.step, false);
+    renderList();
   };
   const renderList = () => {
     const nav = $('list'); nav.textContent = '';
@@ -161,7 +233,8 @@
         if (s.clip) continue;
         const b = document.createElement('button');
         b.className = s.id === S.step ? 'on' : '';
-        b.innerHTML = `<span class="n">${++n}</span><span class="t"></span><span class="k">${s.press ? '누를 곳' : ''}</span>`;
+        b.innerHTML = `<span class="n">${++n}</span><span class="th"></span><span class="t"></span><span class="k">${s.press ? '누를 곳' : ''}</span>`;
+        const src = S.player?.steps?.get(s.id)?.src; if (src) b.querySelector('.th').style.backgroundImage = `url("/${src.replace(/^\/+/, '')}")`;
         b.querySelector('.t').textContent = s.say.replace(/\n/g, ' ');
         b.onclick = () => pick(s.id);
         nav.append(b);
@@ -185,14 +258,35 @@
     $('stepNote').textContent = '화면 자체를 바꾸려면 다시 찍어야 합니다(화면은 앞뒤 영상과 이어져 있습니다). 그건 말로 시키세요. ' + (s.pinned ? '핀을 손으로 옮긴 단계입니다. 다시 찍어도 이 자리에 둡니다.' : '핀 자리는 찍을 때 읽은 요소 위치에서 자동으로 잡습니다.');
     $('why').value = c.why; $('closing').value = c.closing;
   };
+  const KEYS = [['bg', '섹션 배경'], ['title', '제목 글자'], ['accent', '포인트'], ['surface', '말풍선·조작기 판'], ['onAccent', '버튼 글자', '자동'], ['shadow', '그림자', '자동']];
+  const renderLook = () => {
+    const d = S.state.design, layout = d?.layout || 'original', guide = d?.guide || 'bubble';
+    seg('layout', layout); seg('guide', guide); seg('controls', d?.controls || 'overlay');
+    [...$('guide').children].forEach((b) => { b.disabled = !d; });
+    $('ctlRow').hidden = !d || guide !== 'bubble';
+    $('lookNote').textContent = d ? '모바일에서는 제어기가 늘 제품 화면 아래로 내려옵니다.' : '원래 방식: 제어기가 화면 위에 겹쳐 뜨고, 하단 타임라인이 있고, 장면 사이를 영상으로 넘어갑니다.';
+  };
   const renderTheme = () => {
-    $('accent').value = S.state.theme.accent; $('surface').value = S.state.theme.surface;
+    const th = S.state.theme, look = S.state.look || {}, pal = th.palette || null, custom = th.custom || {};
+    const pbox = $('pals'); pbox.textContent = '';
+    for (const [id, p] of Object.entries(S.state.palettes || {})) {
+      const b = document.createElement('button'); b.className = id === pal ? 'on' : ''; b.dataset.v = id;
+      const acc = p.accent || th.accent;
+      b.innerHTML = `<span class="dots"><i style="background:${p.bg}"></i><i style="background:${acc}"></i><i style="background:${p.surface}"></i></span><span></span>`;
+      b.lastChild.textContent = p.name; b.onclick = () => saveTheme({ palette: id }); pbox.append(b);
+    }
+    const none = document.createElement('button'); none.className = 'none' + (pal ? '' : ' on'); none.textContent = '배합 쓰지 않기(예전 색)'; none.onclick = () => saveTheme({ palette: null }); pbox.append(none);
+    $('custom').hidden = !pal; $('oldColors').hidden = !!pal;
+    $('custom').innerHTML = pal ? KEYS.map(([k, n, a]) => `<div><label for="c-${k}">${n}</label><input type="color" id="c-${k}" data-k="${k}" value="${look[k] || '#000000'}"><button class="auto" data-k="${k}" ${k in custom ? '' : 'disabled'}>${k in custom ? (a ? '자동으로' : '배합대로') : (a ? '자동' : '배합 색')}</button></div>`).join('') : '';
+    $('colorNote').textContent = pal ? '버튼 글자와 그림자는 비워 두면 자동입니다. 잘 안 읽히는 색이면 아래 확인할 것에 나옵니다.' : '강조색은 핀·진행 표시·마우스를 올린 버튼에, 판 색은 말풍선과 조작 버튼 바탕에 쓰입니다.';
+    $('accent').value = th.accent; $('surface').value = th.surface;
     const box = $('cands'); box.textContent = '';
     const cs = S.state.colors?.candidates || [];
     if (!cs.length) return;
     const l = document.createElement('label'); l.textContent = '제품 화면에서 뽑은 색'; box.append(l);
     const sw = document.createElement('div'); sw.className = 'sw';
-    cs.slice(0, 8).forEach((c) => { const b = document.createElement('button'); b.style.background = c.hex; b.title = `${c.hex} · ${c.from}`; b.setAttribute('aria-label', c.hex); b.onclick = () => saveTheme({ accent: c.hex }); sw.append(b); });
+    // 제품 색 배합이거나 배합이 없으면 뽑은 포인트를 바꾸고, 다른 배합이면 포인트만 덮는다
+    cs.slice(0, 8).forEach((c) => { const b = document.createElement('button'); b.style.background = c.hex; b.title = `${c.hex} · ${c.from}`; b.setAttribute('aria-label', c.hex); b.onclick = () => saveTheme(!S.state.theme.palette || S.state.theme.palette === 'product' ? { accent: c.hex } : { custom: { accent: c.hex } }); sw.append(b); });
     box.append(sw);
   };
   const renderWarn = () => {
@@ -208,7 +302,7 @@
     if (!stepOf().s) S.step = flowOf().chapters[0].steps.find((s) => !s.clip)?.id;
     $('pname').textContent = `${S.state.product.name || ''} 쇼케이스 다듬기`;
     $('flowSel').innerHTML = S.state.flows.map((f) => `<option value="${f.id}">${f.title.replace(/</g, '&lt;')}</option>`).join(''); $('flowSel').value = S.flow;
-    renderList(); renderPanel(); renderTheme(); renderWarn();
+    renderList(); renderPanel(); renderTheme(); renderLook(); renderWarn();
     await mount();
   };
   // 입력할 때 저장 대상을 고정한다. 응답을 기다리는 사이 같은 단계가 바뀌면 최신 초안도 이어서 보낸다.
@@ -313,6 +407,21 @@
   $('del').onclick = () => { if ($('del').dataset.sure !== S.step) { $('del').dataset.sure = S.step; $('del').textContent = '한 번 더 누르면 지웁니다'; return; } $('del').textContent = '이 단계 지우기'; delete $('del').dataset.sure; save('remove', { flow: S.flow, id: S.step }, null); };
   $('saveCh').onclick = () => save('chapter', { flow: S.flow, id: S.step, index: stepOf().c.index, why: $('why').value, closing: $('closing').value });
   $('accent').addEventListener('change', () => saveTheme({ accent: $('accent').value }));
+  $('custom').addEventListener('change', (e) => e.target.dataset.k && saveTheme({ custom: { [e.target.dataset.k]: e.target.value } }));
+  $('custom').addEventListener('click', (e) => e.target.matches('.auto') && !e.target.disabled && saveTheme({ custom: { [e.target.dataset.k]: null } }));
+  const saveDesign = (patch) => save('design', patch);
+  $('layout').addEventListener('click', (e) => e.target.dataset.v && saveDesign({ layout: e.target.dataset.v }));
+  $('guide').addEventListener('click', (e) => e.target.dataset.v && !e.target.disabled && saveDesign({ guide: e.target.dataset.v }));
+  $('controls').addEventListener('click', (e) => e.target.dataset.v && saveDesign({ controls: e.target.dataset.v }));
+  // 편집 화면 종류(클래식·새 화면)와 미리보기 폭(PC·모바일). 기능은 같고 모양만 다르다. 고른 것은 이 브라우저에 기억한다
+  const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('noolor-editor-' + k); localStorage.setItem('noolor-editor-' + k, v); } catch { return null; } };
+  const setSkin = (v) => { document.body.dataset.skin = v; seg('skin', v); pref('skin', v); };
+  const setView = (v) => { $('stage').classList.toggle('mobile', v === 'mobile'); seg('view', v); pref('view', v); };
+  const setTab = (v) => { [...$('tabs').children].forEach((b) => b.classList.toggle('on', b.dataset.t === v)); document.querySelectorAll('aside section[data-tab]').forEach((s) => s.classList.toggle('on', s.dataset.tab === v)); };
+  $('skin').addEventListener('click', (e) => e.target.dataset.v && setSkin(e.target.dataset.v));
+  $('view').addEventListener('click', (e) => e.target.dataset.v && setView(e.target.dataset.v));
+  $('tabs').addEventListener('click', (e) => e.target.dataset.t && setTab(e.target.dataset.t));
+  setSkin(pref('skin') === 'new' ? 'new' : 'classic'); setView(pref('view') === 'mobile' ? 'mobile' : 'pc'); setTab('content');
   $('surface').addEventListener('change', () => saveTheme({ surface: $('surface').value }));
   $('flowSel').addEventListener('change', () => change(async () => {
     placing(false);

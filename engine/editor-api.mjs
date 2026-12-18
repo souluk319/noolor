@@ -3,9 +3,11 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from './build.mjs';
-import { loadShowcase, readRaw, saveShowcase } from './lib.mjs';
+import { loadShowcase, PALETTES, readRaw, resolveTheme, saveShowcase, syncPlayer } from './lib.mjs';
 
 export const editorApi = (dirArg) => {
+  // 에디터 미리보기는 쇼케이스 폴더의 재생기 사본을 싣는다. 예전에 엮은 폴더면 사본이 옛 판이라 배치·색 배합이 미리보기에 안 나오므로 먼저 맞춘다
+  try { syncPlayer(loadShowcase(dirArg).dir); } catch { /* 쇼케이스 폴더가 아니면 열 때 알린다 */ }
   let backedUp = false;
   const open = () => { const sc = loadShowcase(dirArg); return { sc, raw: readRaw(sc) }; };
   // 되돌리기 기록: 고치기 전·후의 파일 내용과 그때 보던 단계. 단계 id 가 순서 번호라 반대 동작을 만들지 않고 파일째 바꾼다.
@@ -65,6 +67,8 @@ export const editorApi = (dirArg) => {
       try { warn = build(dirArg).warn; } catch (e) { warn = ['엮기 실패: ' + e.message]; }
       return {
         history: count(), product: raw.product, theme: { ...sc.cfg.theme }, viewport: sc.cfg.browser.viewport, warn,
+        // 보여 주는 방식과 색 배합: 고른 값(design·theme)과, 자동으로 정해진 색을 보여 주려고 푼 값(look)
+        design: raw.design || null, palettes: PALETTES, look: (() => { try { return resolveTheme(sc.cfg.theme).theme; } catch { return null; } })(),
         colors: existsSync(themeFile) ? JSON.parse(readFileSync(themeFile, 'utf8')) : null,
         flows: raw.flows.map((f) => ({
           id: f.id, title: f.title, subtitle: f.subtitle,
@@ -132,6 +136,35 @@ export const editorApi = (dirArg) => {
       raw.theme = { ...(raw.theme || {}) };
       if (hex(b.accent)) { raw.theme.accent = hex(b.accent); raw.theme.highlight = hex(b.accent); }
       if (hex(b.surface)) raw.theme.surface = hex(b.surface);
+      // 색 배합: 고르면 하나씩 덮은 색(custom)은 비운다. null 이면 배합을 쓰지 않는다(예전 색)
+      if ('palette' in b) {
+        if (b.palette !== null && !PALETTES[b.palette]) throw new Error('없는 색 배합: ' + b.palette);
+        if (b.palette) raw.theme.palette = b.palette; else delete raw.theme.palette;
+        delete raw.theme.custom;
+      }
+      // 하나씩 덮기: 값이 null 이면 배합의 색(또는 자동)으로 돌아간다
+      if (b.custom && typeof b.custom === 'object') {
+        if (!raw.theme.palette) throw new Error('색 배합을 먼저 고릅니다');
+        const c = { ...(raw.theme.custom || {}) };
+        for (const [k, v] of Object.entries(b.custom)) {
+          if (!['bg', 'title', 'accent', 'surface', 'onAccent', 'shadow'].includes(k)) throw new Error('고칠 수 없는 색: ' + k);
+          if (v === null) delete c[k]; else if (hex(v)) c[k] = hex(v); else throw new Error('색은 #rrggbb 꼴로 적는다: ' + k);
+        }
+        if (Object.keys(c).length) raw.theme.custom = c; else delete raw.theme.custom;
+      }
+      return commit(sc, raw);
+    },
+    // 보여 주는 방식: original(design 없음: 예전 모습) · remote · stage · story, 설명 방식, 제어기 자리
+    'POST /__api/design': (u, b) => {
+      const { sc, raw } = open();
+      if (b.layout === 'original') delete raw.design;
+      else {
+        const d = { layout: 'remote', guide: 'bubble', ...(raw.design || {}) };
+        if (b.layout) { if (!['remote', 'stage', 'story'].includes(b.layout)) throw new Error('없는 배치: ' + b.layout); d.layout = b.layout; }
+        if (b.guide) { if (!['bubble', 'line', 'mini'].includes(b.guide)) throw new Error('없는 설명 방식: ' + b.guide); d.guide = b.guide; }
+        if (b.controls) { if (!['overlay', 'below'].includes(b.controls)) throw new Error('없는 제어기 자리: ' + b.controls); d.controls = b.controls; }
+        raw.design = d;
+      }
       return commit(sc, raw);
     },
     'POST /__api/undo': () => travel(() => past, () => future, 'before'),
