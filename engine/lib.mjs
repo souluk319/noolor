@@ -22,20 +22,42 @@ export const DEFAULTS = {
   maskEmails: true,
   mask: [], sensitive: [], sets: {}, flows: [],
 };
+// ── 밖에 나가면 안 되는 설정
+// 제품 주소, 바꿀 이름(mask), 금지어(sensitive)는 바꾸기 전 이름이 그대로 적히므로 <작업 폴더>/private.json 에 둔다.
+// showcase.json 에 적으면 다음에 도구가 읽을 때 옮긴다. 같은 것이 양쪽에 있으면 showcase.json 에 새로 적은 것이 이긴다
+const privateFile = (sc) => join(sc.work, 'private.json');
+const readPrivate = (sc) => (existsSync(privateFile(sc)) ? JSON.parse(readFileSync(privateFile(sc), 'utf8')) : {});
+const splitPrivate = (raw) => {
+  const open = { ...raw, product: { ...raw.product } }, own = { product: {} };
+  for (const k of ['url', 'hostMustMatch']) if (open.product[k]) { own.product[k] = open.product[k]; delete open.product[k]; }
+  for (const k of ['mask', 'sensitive']) if (open[k]?.length) { own[k] = open[k]; delete open[k]; }
+  return { open, own, has: !!(Object.keys(own.product).length || own.mask || own.sensitive) };
+};
+const joinPrivate = (a, b) => {
+  const rules = new Map([...(a.mask || []), ...(b.mask || [])].map((m) => [JSON.stringify([m[0], m[1] || 'g']), m]));
+  return { product: { ...a.product, ...b.product }, mask: [...rules.values()], sensitive: [...new Set([...(a.sensitive || []), ...(b.sensitive || [])])] };
+};
+const writeJson = (file, v) => writeFileSync(file, JSON.stringify(v, null, 2) + '\n');
+
 export const loadShowcase = (dirArg) => {
   const dir = resolve(dirArg || '.');
   const file = join(dir, 'showcase.json');
   if (!existsSync(file)) throw new Error(`showcase.json 이 없습니다: ${file}\n먼저 init 으로 쇼케이스 폴더를 만드세요.`);
-  const cfg = JSON.parse(readFileSync(file, 'utf8'));
+  const raw = JSON.parse(readFileSync(file, 'utf8')), work = resolve(dir, raw.work || '.work');
+  mkdirSync(work, { recursive: true });
+  if (splitPrivate(raw).has) saveShowcase({ file, work }, raw);
+  const cfg = readRaw({ file, work });
   for (const k of ['browser', 'app', 'readonly', 'labels', 'theme']) cfg[k] = { ...DEFAULTS[k], ...(cfg[k] || {}) };
   for (const k of ['mask', 'sensitive', 'sets', 'flows']) cfg[k] ??= DEFAULTS[k];
   cfg.maskEmails ??= true;
-  if (!cfg.product?.url) throw new Error('showcase.json 의 product.url 이 비어 있습니다');
   const { width, height } = cfg.browser.viewport;
   if (width % 2 || height % 2) throw new Error('창 크기는 가로·세로 모두 짝수여야 합니다(영상 규격)');
-  const work = resolve(dir, cfg.work || '.work');
-  mkdirSync(work, { recursive: true });
-  return { dir, file, cfg, work, base: cfg.product.url.replace(/\/+$/, '') };
+  return { dir, file, cfg, work,
+    // 주소는 제품을 열 때만 필요하다. 폴더만 넘겨받아 엮거나 문구를 고칠 때는 없어도 된다
+    get base() {
+      if (!cfg.product.url) throw new Error(`제품 주소가 없습니다. showcase.json 의 product.url 에 적으면 ${privateFile({ work })} 로 옮겨 둡니다`);
+      return cfg.product.url.replace(/\/+$/, '');
+    } };
 };
 // ── 색 배합
 // 섹션 배경(bg), 제목 글자(title), 포인트(accent), 말풍선·조작기 판(surface). 제품 색은 제품 화면에서 뽑은 포인트(theme.accent)를 쓴다.
@@ -75,8 +97,22 @@ export const resolveTheme = (t = {}) => {
     .filter(([, a, b]) => contrast(a, b) < 4.5).map(([n, a, b]) => `색: ${n}가 배경과 잘 구분되지 않는다(대비 ${contrast(a, b).toFixed(1)}:1, 4.5:1 이상을 권한다)`);
   return { theme, warn };
 };
-export const saveShowcase = (sc, raw) => writeFileSync(sc.file, JSON.stringify(raw, null, 2) + '\n');
-export const readRaw = (sc) => JSON.parse(readFileSync(sc.file, 'utf8'));
+// 저장: 밖에 나가면 안 되는 설정은 private.json 에 더하고 나머지만 showcase.json 에 적는다
+export const saveShowcase = (sc, raw) => {
+  const { open, own, has } = splitPrivate(raw);
+  if (has) writeJson(privateFile(sc), joinPrivate(readPrivate(sc), own));
+  writeJson(sc.file, open);
+};
+// 읽기: 두 파일을 합친 설정. 고쳐서 saveShowcase 로 돌려준다
+export const readRaw = (sc) => {
+  const raw = JSON.parse(readFileSync(sc.file, 'utf8')), own = joinPrivate(readPrivate(sc), raw);
+  return { ...raw, product: own.product, ...(own.mask.length ? { mask: own.mask } : {}), ...(own.sensitive.length ? { sensitive: own.sensitive } : {}) };
+};
+// 막은 요청에는 제품 서버 주소가 적힌다. 찍은 결과(meta.json)가 아니라 작업 폴더에 세트별로 남긴다
+export const keepBlocked = (sc, bySet) => {
+  const file = join(sc.work, 'blocked.json');
+  writeJson(file, { ...(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}), ...bySet });
+};
 
 // .env 는 쇼케이스 폴더와 그 위 폴더 3단계까지 찾는다. 값은 어디에도 찍지 않는다
 export const loadEnv = (dir) => {

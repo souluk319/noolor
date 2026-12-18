@@ -135,7 +135,7 @@ test('사진 검토: 시험용 이름을 가림 규칙에 더하고, 누를 곳�
   mkdirSync(join(dir, '.work/text/main-1'), { recursive: true }); writeFileSync(join(dir, '.work/text/main-1/01-start.txt'), 'qc3483-release-target\nissue77-used');
   let prompt; const r = await lookPlan(dir, async (q) => { prompt = q.prompt; return { fixes: [], cannot: [], names: [{ from: 'qc3483-release-target', to: 'release-target' }] }; });
   assert.ok(prompt.includes('qc3483-release-target') && !prompt.includes('issue77-used'));
-  assert.deepEqual(r.nameSets, ['main-1']); assert.deepEqual(json(dir, 'showcase.json').mask.map((m) => m[2]), ['B', 'release-target']);
+  assert.deepEqual(r.nameSets, ['main-1']); assert.deepEqual(json(dir, '.work/private.json').mask.map((m) => m[2]), ['B', 'release-target']);
 });
 test('한 번에: 시험용 이름을 바꾸면 다시 찍어 한 번 더 보고, 처음 본 문제는 남기지 않는다', async () => {
   const { r, calls } = await play([], [{ fixes: [], cannot: ['시험용 이름이 보인다'], names: [{ from: 'qa-1-x', to: 'npm-main' }], nameSets: ['main-2'] }, { fixes: [], cannot: [], names: [] }]);
@@ -156,7 +156,7 @@ test('사진 검토: AI 가 놓친 로그인 계정 아이디도 바꾼다', asy
   writeFileSync(join(dir, 'showcase.json'), JSON.stringify({ product: { name: 'Acme', url: 'https://example.org' }, login: { userEnv: 'WRITE_TEST_ID', passEnv: 'X' }, sets: {}, flows: [] }));
   mkdirSync(join(dir, '.work/text/main-1'), { recursive: true }); writeFileSync(join(dir, '.work/text/main-1/01-start.txt'), '@hong-id');
   const r = await lookPlan(dir, async () => ({ fixes: [], cannot: [], names: [], people: [] }));
-  assert.deepEqual(r.names, [{ from: 'hong-id', to: 'demo-user' }]); assert.equal('@hong-id'.replace(new RegExp(json(dir, 'showcase.json').mask[0][0], 'g'), 'demo-user'), '@demo-user');
+  assert.deepEqual(r.names, [{ from: 'hong-id', to: 'demo-user' }]); assert.equal('@hong-id'.replace(new RegExp(json(dir, '.work/private.json').mask[0][0], 'g'), 'demo-user'), '@demo-user');
 });
 
 test('시험용 이름: 짧은 날짜와 긴 난수가 붙은 것도 후보다', () => {
@@ -242,7 +242,7 @@ test('시험용 이름 정리: 누를 곳에 쓰인 이름도 묻고, 시험용�
     const raw = JSON.parse(readFileSync(join(dir, 'showcase.json'), 'utf8')); raw.sets = [{ name: 'main-1', steps: [{ press: 'text=qa-order-7-a' }] }]; writeFileSync(join(dir, 'showcase.json'), JSON.stringify(raw));
     mkdirSync(join(dir, '.work/text/main-1'), { recursive: true }); writeFileSync(join(dir, '.work/text/main-1/01-start.txt'), 'qa-order-7-a\t대구');
     let asked = []; const r = await sweepNames(dir, async (q) => { asked.push(q.prompt); return reply; });
-    return { r, asked, mask: JSON.parse(readFileSync(join(dir, 'showcase.json'), 'utf8')).mask || [] };
+    return { r, asked, mask: json(dir, '.work/private.json').mask || [] };
   };
   const kept = await run({ names: [], keep: ['qa-order-7-a'] });
   assert.ok(kept.asked.some((p) => p.includes('qa-order-7-a'))); assert.deepEqual(kept.r.left, []);

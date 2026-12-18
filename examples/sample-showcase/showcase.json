@@ -2,7 +2,6 @@
   "version": 1,
   "product": {
     "name": "Parcel Desk",
-    "url": "http://localhost:4391",
     "environment": "demo",
     "audience": "배송 운영 담당자"
   },
@@ -26,16 +25,6 @@
     "ready": "nav",
     "main": "main"
   },
-  "mask": [
-    [
-      "김민수",
-      "g",
-      "데모 사용자"
-    ]
-  ],
-  "sensitive": [
-    "김민수"
-  ],
   "theme": {
     "accent": "#645ce8",
     "surface": "#16181d",

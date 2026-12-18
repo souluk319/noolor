@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadEnv, loadShowcase, say } from './lib.mjs';
+import { loadEnv, loadShowcase, readRaw, saveShowcase, say } from './lib.mjs';
 import { askApi, useApi } from './ai-api.mjs';
 
 export const MODEL = process.env.NOOLOR_MODEL || 'claude-opus-5-5';
@@ -248,8 +248,8 @@ export const sweepNames = async (dir, ask = askAI) => {
     (x) => [...nameIssues(x.names || [], pool, all), ...(asked++ < 2 && rest(x).length ? [`names 에도 keep 에도 없는 후보: ${rest(x).slice(0, 30).join(', ')}`] : [])]);
   const stuck = r.names.filter((v) => fixed.includes(v.from)).map((v) => v.from); r.names = r.names.filter((v) => !fixed.includes(v.from));
   if (r.names.length) {
-    const raw = read(sc.file); copyFileSync(sc.file, join(sc.work, `showcase-${stamp()}.json`));
-    raw.mask = [...(raw.mask || []), ...r.names.map((v) => nameRule(v.from, v.to))]; writeFileSync(sc.file, JSON.stringify(raw, null, 2) + '\n');
+    const raw = readRaw(sc); copyFileSync(sc.file, join(sc.work, `showcase-${stamp()}.json`));
+    raw.mask = [...(raw.mask || []), ...r.names.map((v) => nameRule(v.from, v.to))]; saveShowcase(sc, raw);
   }
   writeFileSync(keepFile(sc), JSON.stringify([...new Set([...keptNames(sc), ...(r.keep || []).filter((n) => pool.includes(n))])]));
   return { names: r.names, nameSets: sets.filter((_, i) => r.names.some((v) => texts[i].includes(v.from))), left: [...stuck, ...rest(r).filter((n) => !stuck.includes(n))] };
@@ -281,8 +281,8 @@ ${pool.length ? `- 시험하다 남긴 이름은 names 로 바꾼다. 아래 후
   const id = sc.cfg.login?.userEnv && (process.env[sc.cfg.login.userEnv] || loadEnv(sc.dir)[sc.cfg.login.userEnv]);
   if (id && id.length > 2 && !id.includes('@') && !ROLE.test(id) && has(all, id) && !names.some((v) => v.from === id)) { if (used.includes(shape(id))) r.cannot.push('로그인 계정 아이디가 보이는데 누를 곳에 쓰여 바꾸지 못했다'); else names.push({ from: id, to: 'demo-user' }); }
   if (names.length) {
-    const raw = read(sc.file); copyFileSync(sc.file, join(sc.work, `showcase-${stamp()}.json`));
-    raw.mask = [...(raw.mask || []), ...names.map((v) => nameRule(v.from, v.to)), ...(r.people || []).map((v) => initialRule(v.from, v.to, all)).filter(Boolean)]; writeFileSync(sc.file, JSON.stringify(raw, null, 2) + '\n');
+    const raw = readRaw(sc); copyFileSync(sc.file, join(sc.work, `showcase-${stamp()}.json`));
+    raw.mask = [...(raw.mask || []), ...names.map((v) => nameRule(v.from, v.to)), ...(r.people || []).map((v) => initialRule(v.from, v.to, all)).filter(Boolean)]; saveShowcase(sc, raw);
   }
   return { file, names, nameSets: sets.filter((_, i) => names.some((v) => texts[i].includes(v.from))), fixes: fixes.map((v) => ({ chapter: v.chapter, set: `${f.id}-${v.chapter + 1}`, problem: flat(v.problem) })), cannot: r.cannot.map(flat), retake: (r.retake || []).map((v) => ({ set: `${f.id}-${v.chapter + 1}`, problem: flat(v.problem) })) };
 };

@@ -2,7 +2,7 @@
 // 실행: node engine/init.mjs <만들 폴더> --name=제품이름 --url=https://… [--env=staging|demo|production] [--user-env=이름 --pass-env=이름] [--audience="누가 보는가"]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { say, syncPlayer } from './lib.mjs';
+import { saveShowcase, say, syncPlayer } from './lib.mjs';
 const args = process.argv.slice(2);
 const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const dir = resolve(args.find((a) => !a.startsWith('--')) || '.');
@@ -16,13 +16,14 @@ const cfg = {
   browser: { viewport: { width: 1568, height: 782 }, dpr: 2, locale: 'ko-KR', timezone: 'Asia/Seoul', colorScheme: 'light' },
   ...(opt('user-env') ? { login: { path: '/', userEnv: opt('user-env'), passEnv: opt('pass-env') || 'PASS' } } : {}),
   app: { ready: 'body', main: null },
-  mask: [], sensitive: [],
   theme: { accent: '#12a58c', surface: '#16181d', highlight: '#12a58c' },
   // 새로 만드는 쇼케이스는 리모컨 배치 + 말풍선으로 시작한다(에디터의 보여 주는 방식에서 바꾼다)
   design: { layout: 'remote', guide: 'bubble' },
   sets: {}, flows: [],
 };
-writeFileSync(join(dir, 'showcase.json'), JSON.stringify(cfg, null, 2) + '\n');
+// 제품 주소는 밖에 나가지 않게 작업 폴더에 따로 적힌다
+mkdirSync(join(dir, '.work'), { recursive: true });
+saveShowcase({ file: join(dir, 'showcase.json'), work: join(dir, '.work') }, cfg);
 syncPlayer(dir);
 // 계정 파일과 작업 기록이 저장소·공개 폴더에 딸려 가지 않게 한다
 const gi = join(dir, '.gitignore');

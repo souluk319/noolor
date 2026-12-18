@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { forbidRe, hasFfmpeg, loadShowcase, loc as locOf, login, makeReady, openBrowser, q, retime, say } from './lib.mjs';
+import { forbidRe, hasFfmpeg, keepBlocked, loadShowcase, loc as locOf, login, makeReady, openBrowser, q, retime, say } from './lib.mjs';
 import { scanNames } from './name-scan.mjs';
 import { installLoadingLog, keepFrames } from './clip-loading.mjs';
 import { cursorInit, cursorOff, cursorOn } from './clip-cursor.mjs';
@@ -34,8 +34,8 @@ const settle = async (ms = 900) => { await page.waitForLoadState('networkidle').
 const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
 let out, meta, vars, setName;
-const metas = {};
-const save = () => { for (const [n, m] of Object.entries(metas)) writeFileSync(join(sc.dir, 'assets', n, 'meta.json'), JSON.stringify(m, null, 2)); };
+const metas = {}, held = {};   // held: 세트별로 막은 요청
+const save = () => { for (const [n, m] of Object.entries(metas)) writeFileSync(join(sc.dir, 'assets', n, 'meta.json'), JSON.stringify(m, null, 2)); keepBlocked(sc, held); };
 const L = (spec) => locOf(page, spec, vars, cfg);
 
 const boxOf = async (l) => {
@@ -294,7 +294,7 @@ try {
       say('기존 결과 보존:', bk);
     }
     mkdirSync(out, { recursive: true });
-    meta = metas[name] = { size: { width: VW, height: VH }, capturedAt: new Date().toISOString(), shots: {}, pages: {}, clips: {}, notes: {}, failed: [], overrides: [], blocked: [] };
+    meta = metas[name] = { size: { width: VW, height: VH }, capturedAt: new Date().toISOString(), shots: {}, pages: {}, clips: {}, notes: {}, failed: [], overrides: [] };
     await page.setViewportSize({ width: VW, height: VH });
     const steps = cfg.sets[name].steps || [];
     for (let i = 0; i < steps.length; i++) {
@@ -307,7 +307,7 @@ try {
         await page.screenshot({ path: join(sc.work, `error-${name}-${label.replace(/[^\w가-힣-]/g, '_')}.png`) }).catch(() => {});
         await page.keyboard.press('Escape').catch(() => {});
       }
-      meta.blocked = [...new Set(guard.blocked)];
+      held[name] = [...new Set(guard.blocked)];
       save();
     }
     guard.blocked.length = 0;
@@ -320,7 +320,7 @@ if (fatal) { console.error('중단:', fatal.message); process.exit(1); }
 let shots = 0, clips = 0; const failed = [], overrides = [], blocked = [];
 for (const [n, m] of Object.entries(metas)) {
   shots += Object.keys(m.shots).length; clips += Object.keys(m.clips).length;
-  failed.push(...m.failed.map((f) => `${n}/${f}`)); overrides.push(...m.overrides.map((o) => `${n}: '${o.text}' (${o.reason})`)); blocked.push(...m.blocked);
+  failed.push(...m.failed.map((f) => `${n}/${f}`)); overrides.push(...m.overrides.map((o) => `${n}: '${o.text}' (${o.reason})`)); blocked.push(...(held[n] || []));
 }
 say(`DONE 정지 화면 ${shots} · 영상 ${clips} · 실패 ${failed.length}`);
 failed.forEach((f) => say('  실패:', f));

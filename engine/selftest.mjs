@@ -3,7 +3,7 @@
 // 실행: npm run selftest [-- --full]   (--full 이면 점검을 6가지 환경 전부에서 한다)
 // 결과물은 지우지 않는다: examples/sample-showcase/, examples/sample-site/
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ const site = join(ROOT, 'examples', 'sample-site');
 const full = process.argv.includes('--full');
 // --auto: 견본 제품을 MCP 도구 하나(productshow_auto)로 처음부터 끝까지 실제로 만든다. AI(claude 명령)를 부르고 5분 안팎 걸려 따로 켠다
 const realAuto = process.argv.includes('--auto');
-const results = [];
+const results = [], autoDirs = [];
 const ok = (name, pass, note = '') => { results.push({ name, pass }); console.log(`${pass ? '✔' : '✘'} ${name}${note ? '  ' + note : ''}`); };
 
 // 에이전트가 쓰게 될 부분(찍을 순서와 단계). 시험에서는 미리 적어 둔 것을 넣는다
@@ -118,7 +118,7 @@ try {
   ok('둘러보기: 가린 이름·이메일이 화면에 남지 않는다', !/민감 정보처럼 보이는 것이 있는 화면/.test(ex.text));
 
   if (realAuto) {
-    const adir = join(ROOT, '.work', 'selftest-auto-mcp', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-'));
+    const adir = join(ROOT, '.work', 'selftest-auto-mcp', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')); autoDirs.push(adir);
     await tool('init', { dir: adir, url: app.url, name: 'Parcel Desk', environment: 'demo', userEnv: 'PD_ID', passEnv: 'PD_PASS', audience: '배송 운영 담당자' });
     writeFileSync(join(adir, '.env'), 'PD_ID=demo\nPD_PASS=demo-only\n');
     const ac = JSON.parse(readFileSync(join(adir, 'showcase.json'), 'utf8'));
@@ -132,7 +132,7 @@ try {
 
   // 자동으로 만들기: 주소만 있는 새 폴더에서 장면을 찾고, 문구만 채워 초안을 만든 뒤 찍고 엮고 점검한다(설정을 손으로 적지 않는다)
   {
-    const adir = join(ROOT, '.work', 'selftest-auto', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-'));
+    const adir = join(ROOT, '.work', 'selftest-auto', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')); autoDirs.push(adir);
     await tool('init', { dir: adir, url: app.url, name: 'Parcel Desk', environment: 'demo', userEnv: 'PD_ID', passEnv: 'PD_PASS', audience: '배송 운영 담당자' });
     writeFileSync(join(adir, '.env'), 'PD_ID=demo\nPD_PASS=demo-only\n');
     const ac = JSON.parse(readFileSync(join(adir, 'showcase.json'), 'utf8'));
@@ -274,13 +274,27 @@ try {
     const after = await tool('explore', { dir: sdir });
     ok('로그인 이어받기 뒤: 계정 설정 없이 받은 상태로 메뉴를 읽는다', !after.isError && /메뉴 [1-9]\d*개 발견/.test(after.text), after.text.split('\n')[0]);
   }
+  // 폴더째 넘겨도 나가지 않아야 하는 것: 바꾸기 전 이름과 제품 서버 주소(작업 폴더와 계정 파일은 뺀다)
+  const leaks = (root, d = root) => readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+    const p = join(d, e.name); if (e.name === '.work' || e.name === '.env') return [];
+    if (e.isDirectory()) return leaks(root, p);
+    const t = /\.(json|html|js|css|md)$/.test(e.name) ? readFileSync(p, 'utf8') : ''; return ['김민수', app.url, SAMPLE_URL].filter((w) => t.includes(w)).map((w) => `${p.slice(root.length + 1)}: ${w}`);
+  });
+  const made = [dir, ...autoDirs], found = made.flatMap((d) => leaks(d));
+  ok('쇼케이스 폴더에 바꾸기 전 이름과 제품 서버 주소가 남지 않는다', autoDirs.length > 0 && !found.length, found.slice(0, 4).join(' · '));
 } catch (e) { ok('시험 도중 멈춤', false, e.stack); }
 finally {
   app.server.close(); child.stdin.end();
   // 이번에 쓴 주소를 견본에 남기지 않는다(돌릴 때마다 파일이 달라지지 않게)
-  for (const f of [join(dir, 'showcase.json'), join(dir, 'assets', 'locks', 'meta.json')]) {
+  for (const f of [join(dir, '.work', 'private.json'), join(dir, '.work', 'blocked.json')]) {
     if (existsSync(f)) writeFileSync(f, readFileSync(f, 'utf8').replaceAll(app.url, SAMPLE_URL));
   }
+}
+// 밖에 나가면 안 되는 설정을 작업 폴더에 따로 두는지
+{
+  const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'private-config.test.mjs')], { encoding: 'utf8', cwd: ROOT });
+  const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
+  ok('설정 나누기: 주소·바꿀 이름은 작업 폴더에', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
 }
 // 장면 찾기와 초안 만들기의 판단 규칙
 {
