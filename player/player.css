@@ -203,6 +203,11 @@
 .ipd-bar.tl { top: 0.9em; left: 0.9em; }
 .ipd-bar.tr { top: 0.9em; right: 0.9em; }
 .ipd-bar.bl { bottom: 0.9em; left: 0.9em; }
+/* 모서리 버튼은 평소 살짝 투명하게 둬서 뒤의 제품 화면(로고·알림 등)이 비쳐 보이게 한다. 올리거나 키보드로 오면 진하게 */
+.ipd-bar { opacity: 0.68; transition: opacity 0.18s ease; }
+.ipd-bar:hover, .ipd-bar:focus-within:has(:focus-visible) { opacity: 1; }
+/* 마우스가 없는 화면(모바일)은 올릴 수 없으므로 조금 더 진하게 둔다 */
+@media (hover: none) { .ipd-bar { opacity: 0.82; } }
 .ipd-btn, .ipd-nav {
   background: color-mix(in srgb, var(--ipd-surface) 78%, transparent); color: var(--ipd-on-surface);
   -webkit-backdrop-filter: blur(0.6em) saturate(1.4); backdrop-filter: blur(0.6em) saturate(1.4);
