@@ -39,7 +39,9 @@ add(behind ? 'warn' : 'ok', 'dev 와 맞춤', behind ? `origin/dev 보다 ${behi
 // ── 3. 바뀐 파일 (커밋한 것 + 아직 안 올린 것)
 const lines = (t) => t.split('\n').map((s) => s.trim()).filter(Boolean);
 const committed = lines(tryIt(() => sh('git', ['diff', '--name-only', 'origin/dev...HEAD']), ''));
-const dirty = lines(tryIt(() => sh('git', ['status', '--porcelain']), '')).map((l) => l.slice(3).replace(/^"|"$/g, ''));
+// 이름만 받는다(상태 목록은 줄 앞 빈칸이 지워지면 이름 첫 글자가 잘렸다). 한글 이름도 그대로 받는다
+const git = (...a) => lines(tryIt(() => sh('git', ['-c', 'core.quotePath=false', ...a]), ''));
+const dirty = [...new Set([...git('diff', '--name-only', 'HEAD'), ...git('ls-files', '--others', '--exclude-standard')])];
 const changed = [...new Set(committed)];
 if (!changed.length) add('warn', '바뀐 파일', 'origin/dev 와 차이가 없다');
 else add('ok', '바뀐 파일', `${changed.length}개`);
