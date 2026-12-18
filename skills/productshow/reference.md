@@ -37,13 +37,34 @@
   "maskCss": [ [".user-name", "데모 사용자"], ["img.avatar", "blur"] ],  // 이름을 미리 알 수 없는 곳은 선택자로 집어 통째로 바꾼다. "blur" 는 흐리게
   "sensitive": ["고객사이름"],                             // 점검 때 화면과 문구에서 찾을 금지어
   "readonly": { "postPolicy": "block", "allowPost": ["/api/search$"] },   // 조회에 POST 를 쓰는 제품이면 그 주소만 열어 준다
-  "theme": { "accent": "#12a58c", "surface": "#16181d", "highlight": "#12a58c" },
+  "theme": { "accent": "#12a58c", "surface": "#16181d", "highlight": "#12a58c" },   // accent 는 theme 이 제품 화면에서 뽑는다
+  //  색 배합을 쓰려면: "theme": { "accent": "#12a58c", "palette": "sea", "custom": { "accent": "#0a6ebd" } }  (아래 표)
   "design": { "layout": "remote", "guide": "bubble", "controls": "overlay" },   // 선택. 배치와 설명 방식(아래 표). 없으면 예전 모습 그대로다
   "cta": { "label": "도입 문의하기", "href": "https://…" },   // 선택. 챕터 목록 맨 아래 버튼
   "home": { "background": "세트/화면이름" },                 // 선택. 첫 화면 배경
   "labels": { "outro": "마지막 챕터 마무리 화면의 한 줄" }
 }
 ```
+
+### 색 배합 (theme.palette, theme.custom)
+
+`palette` 를 적으면 섹션 배경·제목 글자·포인트·말풍선과 조작기의 판 색이 배합에서 정해진다. 적지 않으면 예전대로 `accent`·`surface`·`highlight` 만 쓴다(이미 만든 쇼케이스의 색은 바뀌지 않는다).
+
+| palette | 이름 | 섹션 배경 | 제목 글자 | 포인트 | 판 |
+|---|---|---|---|---|---|
+| `product` | 제품 색 | #f4f5f7 | #15171c | 제품에서 뽑은 `theme.accent` | #ffffff |
+| `orange` | 주황 | #e9edeb | #141a17 | #cf3f12 | #f8faf9 |
+| `midnight` | 한밤 | #222b27 | #f3f6f4 | #ff7a50 | #18201c |
+| `nightsea` | 밤바다 | #101a2e | #eef3ff | #7aa2ff | #1b2844 |
+| `sea` | 바다 | #e8f2f8 | #0d2433 | #0a6ebd | #ffffff |
+| `forest` | 숲 | #edf4ee | #14261b | #1f7a4a | #ffffff |
+| `rose` | 장미 | #fbeff2 | #2b141b | #c42d5c | #ffffff |
+| `mono` | 흑백 | #ffffff | #111417 | #111417 | #ffffff |
+
+- `custom` 에 `bg`·`title`·`accent`·`surface`·`onAccent`(버튼 글자)·`shadow`(그림자)·`highlight` 를 `#rrggbb` 로 적으면 그것만 덮는다
+- 버튼 글자와 그림자는 비워 두면 자동이다. 버튼 글자는 포인트 위에서 더 잘 읽히는 흰색·검정 가운데 하나, 그림자는 어두운 배경이면 검정, 밝은 배경이면 포인트를 어둡게 섞은 색
+- 8종은 모두 제목·설명·버튼·말풍선 글자 대비가 4.5:1 이상이다. 직접 고른 색이 그보다 낮으면 엮을 때 알려 주되 막지 않는다
+- 섹션 배경과 제목 글자는 배치(`design`)를 쓸 때 보인다
 
 ### 배치와 설명 방식 (design)
 
