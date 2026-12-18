@@ -71,5 +71,6 @@ writeFileSync(join(sc.work, 'theme.json'), JSON.stringify(result, null, 2));
 say(`강조색 ${accent} · 판 색 ${surface} (제품 화면 바탕 ${hex(bg)}, ${light ? '밝음' : '어두움'})`);
 candidates.forEach((c, i) => say(`  후보 ${i + 1}: ${c.hex}  무게 ${c.weight}  (${c.from})`));
 note.forEach((n) => say('  ·', n));
-if (args.includes('--apply')) { const raw = readRaw(sc); raw.theme = { accent, surface, highlight: accent }; saveShowcase(sc, raw); say('showcase.json 에 적었습니다. 다시 엮으면 반영됩니다'); }
+// --apply: 뽑은 포인트만 바꾸고, 고른 색 배합(palette·custom)은 남긴다
+if (args.includes('--apply')) { const raw = readRaw(sc); raw.theme = { ...raw.theme, accent, surface, highlight: accent };  saveShowcase(sc, raw); say('showcase.json 에 적었습니다. 다시 엮으면 반영됩니다'); }
 else say('적용하려면 --apply. 다른 후보를 쓰려면 showcase.json 의 theme.accent 를 그 값으로 바꾸거나 에디터에서 고릅니다');

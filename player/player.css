@@ -61,7 +61,7 @@
 .ipd-hs-in {
   width: 0.8em; height: 0.8em; margin: -0.4em 0 0 -0.4em;
   background: var(--ipd-accent);
-  box-shadow: 0 0 0 0.17em #fff, 0 0.15em 0.55em rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 0.17em #fff, 0 0.15em 0.55em color-mix(in srgb, var(--ipd-shadow, #000) 40%, transparent);
   transition: transform 0.3s var(--ipd-spring);
 }
 .ipd-hs-out {
@@ -79,9 +79,9 @@
 .ipd-hs-dot:hover .ipd-hs-fill, .ipd-hs-dot:focus-visible .ipd-hs-fill { opacity: 1; transform: scale(1); }
 /* 설명만 하는 스텝: 작은 핀만 두고 번짐은 없다 */
 .ipd-hs[data-style="callout"] .ipd-hs-out, .ipd-hs[data-style="callout"] .ipd-hs-fill { display: none; }
-.ipd-hs[data-style="callout"] .ipd-hs-in { width: 0.6em; height: 0.6em; margin: -0.3em 0 0 -0.3em; box-shadow: 0 0 0 0.14em #fff, 0 0.1em 0.4em rgba(0, 0, 0, 0.35); }
+.ipd-hs[data-style="callout"] .ipd-hs-in { width: 0.6em; height: 0.6em; margin: -0.3em 0 0 -0.3em; box-shadow: 0 0 0 0.14em #fff, 0 0.1em 0.4em color-mix(in srgb, var(--ipd-shadow, #000) 35%, transparent); }
 /* 누르면 시연 영상이 재생되는 자리: 핀이 강조색 재생 버튼이 된다 */
-.ipd-hs[data-icon="play"] .ipd-hs-in { width: 2.3em; height: 2.3em; margin: -1.15em 0 0 -1.15em; box-shadow: 0 0 0 0.16em #fff, 0 0.3em 0.9em rgba(0, 0, 0, 0.35); }
+.ipd-hs[data-icon="play"] .ipd-hs-in { width: 2.3em; height: 2.3em; margin: -1.15em 0 0 -1.15em; box-shadow: 0 0 0 0.16em #fff, 0 0.3em 0.9em color-mix(in srgb, var(--ipd-shadow, #000) 35%, transparent); }
 .ipd-hs[data-icon="play"] .ipd-hs-out, .ipd-hs[data-icon="play"] .ipd-hs-fill { width: 3.6em; height: 3.6em; margin: -1.8em 0 0 -1.8em; }
 .ipd-hs[data-icon="play"] .ipd-hs-dot:hover .ipd-hs-in { transform: scale(1.1); }
 .ipd-hs-dot .ipd-ico { position: absolute; left: 50%; top: 50%; width: 1.1em; height: 1.1em; margin: -0.55em 0 0 -0.5em; color: var(--ipd-on-accent); pointer-events: none; }
@@ -101,12 +101,12 @@
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 0.75em; pointer-events: none;
   background: color-mix(in srgb, var(--ipd-surface) 96%, transparent);
   -webkit-backdrop-filter: blur(0.5em); backdrop-filter: blur(0.5em);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0.9em 2.4em rgba(0, 0, 0, 0.24), 0 0.2em 0.6em rgba(0, 0, 0, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0.9em 2.4em color-mix(in srgb, var(--ipd-shadow, #000) 24%, transparent), 0 0.2em 0.6em color-mix(in srgb, var(--ipd-shadow, #000) 14%, transparent);
   transition: inset 0.45s var(--ipd-spring), border-radius 0.45s var(--ipd-spring), box-shadow 0.3s var(--ipd-ease);
 }
 .ipd-callout:hover::after {
   inset: -0.35em; border-radius: 1em;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1.4em 3.2em rgba(0, 0, 0, 0.32), 0 0.3em 0.9em rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1.4em 3.2em color-mix(in srgb, var(--ipd-shadow, #000) 32%, transparent), 0 0.3em 0.9em color-mix(in srgb, var(--ipd-shadow, #000) 18%, transparent);
 }
 .ipd-callout:active::after { inset: -0.1em; border-radius: 0.82em; transition-duration: 0.12s; }
 .ipd-callout:hover .ipd-callout-next { background: var(--ipd-accent); color: var(--ipd-on-accent); }
@@ -176,7 +176,7 @@
   border: 0; border-radius: 0.75em; cursor: pointer;
   background: var(--ipd-surface); color: var(--ipd-on-surface);
   font: inherit; font-size: 1em; font-weight: 600; letter-spacing: -0.01em; text-align: left;
-  box-shadow: 0 0.5em 1.4em rgba(0, 0, 0, 0.16);
+  box-shadow: 0 0.5em 1.4em color-mix(in srgb, var(--ipd-shadow, #000) 16%, transparent);
   transform-origin: center;
   transition: transform 0.4s var(--ipd-spring), filter 0.25s, box-shadow 0.35s var(--ipd-ease);
 }
@@ -187,7 +187,7 @@
   transition: transform 0.25s var(--ipd-ease), background 0.25s, color 0.25s;
 }
 /* 올리면 버튼이 살짝 떠오르며 커지고, 누르는 순간에는 눌린다 */
-.ipd-path:hover { transform: translateY(-0.12em) scale(1.04); box-shadow: 0 1em 2.2em rgba(0, 0, 0, 0.26); }
+.ipd-path:hover { transform: translateY(-0.12em) scale(1.04); box-shadow: 0 1em 2.2em color-mix(in srgb, var(--ipd-shadow, #000) 26%, transparent); }
 .ipd-path:active { transform: scale(0.99); transition-duration: 0.1s; }
 .ipd-path:hover .ipd-ico { background: var(--ipd-accent); color: var(--ipd-on-accent); transform: translateX(0.15em); }
 .ipd-chapter[data-align="left"] .ipd-path { min-width: 11em; }
@@ -206,7 +206,7 @@
 .ipd-btn, .ipd-nav {
   background: color-mix(in srgb, var(--ipd-surface) 78%, transparent); color: var(--ipd-on-surface);
   -webkit-backdrop-filter: blur(0.6em) saturate(1.4); backdrop-filter: blur(0.6em) saturate(1.4);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 0.2em 0.8em rgba(0, 0, 0, 0.18);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 0.2em 0.8em color-mix(in srgb, var(--ipd-shadow, #000) 18%, transparent);
 }
 .ipd-btn {
   width: 2em; height: 2em; padding: 0; display: grid; place-items: center;
@@ -233,7 +233,7 @@
   position: absolute; z-index: 6; left: 0.9em; bottom: 3.4em;
   min-width: 14em; padding: 0.4em; border-radius: 0.6em;
   background: rgba(255, 255, 255, 0.96); -webkit-backdrop-filter: blur(0.6em); backdrop-filter: blur(0.6em);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 0.8em 2.4em rgba(0, 0, 0, 0.2);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 0.8em 2.4em color-mix(in srgb, var(--ipd-shadow, #000) 20%, transparent);
   display: none; flex-direction: column;
 }
 .ipd-menu.is-on { display: flex; animation: ipd-fade 0.2s ease both; }
@@ -257,7 +257,7 @@
   display: flex; align-items: center; gap: 0.55em; padding: 0 0.6em 0 0.5em; border-radius: 0.6em;
   background: color-mix(in srgb, var(--ipd-surface) 80%, transparent); color: var(--ipd-on-surface);
   -webkit-backdrop-filter: blur(0.6em) saturate(1.4); backdrop-filter: blur(0.6em) saturate(1.4);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 0.3em 1em rgba(0, 0, 0, 0.2);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 0.3em 1em color-mix(in srgb, var(--ipd-shadow, #000) 20%, transparent);
   opacity: 0; transform: translateY(0.5em); pointer-events: none;
   transition: opacity 0.2s var(--ipd-ease), transform 0.35s var(--ipd-out);
 }
@@ -291,7 +291,7 @@
 .ipd-timeline.is-video .ipd-tl-seg.is-now::after { display: none; }
 .ipd-tl-knob {
   position: absolute; z-index: 2; top: 50%; left: 0; width: 0.62em; height: 0.62em; margin: -0.31em 0 0 -0.31em;
-  border-radius: 50%; background: #fff; box-shadow: 0 0 0 0.14em var(--ipd-accent), 0 0.1em 0.4em rgba(0, 0, 0, 0.4); pointer-events: none;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 0 0.14em var(--ipd-accent), 0 0.1em 0.4em color-mix(in srgb, var(--ipd-shadow, #000) 40%, transparent); pointer-events: none;
   opacity: 0; transition: opacity 0.2s;
 }
 .ipd-timeline.is-video .ipd-tl-knob, .ipd-timeline.is-film .ipd-tl-knob { opacity: 1; }
@@ -326,11 +326,11 @@
 .ipd-bigplay-pill {
   display: inline-flex; align-items: center; gap: 0.7em; padding: 0.5em 1.25em 0.5em 0.5em; border-radius: 2em;
   background: var(--ipd-surface); font-size: 1em; font-weight: 600; letter-spacing: -0.01em;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 0.8em 2.4em rgba(0, 0, 0, 0.3);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 0.8em 2.4em color-mix(in srgb, var(--ipd-shadow, #000) 30%, transparent);
   transition: transform 0.35s var(--ipd-spring), box-shadow 0.3s var(--ipd-ease);
 }
 .ipd-bigplay-pill .ipd-ico { width: 1.05em; height: 1.05em; padding: 0.6em; box-sizing: content-box; border-radius: 50%; background: var(--ipd-accent); color: var(--ipd-on-accent); }
-.ipd-bigplay:hover .ipd-bigplay-pill { transform: translateY(-0.15em) scale(1.04); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 1.2em 3em rgba(0, 0, 0, 0.36); }
+.ipd-bigplay:hover .ipd-bigplay-pill { transform: translateY(-0.15em) scale(1.04); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 1.2em 3em color-mix(in srgb, var(--ipd-shadow, #000) 36%, transparent); }
 .ipd-bigplay:active .ipd-bigplay-pill { transform: scale(0.98); transition-duration: 0.1s; }
 .ipd-bigplay:focus-visible { outline: 0.2em solid #2563eb; outline-offset: -0.4em; }
 .ipd-canvas video.is-play { cursor: pointer; }
@@ -387,7 +387,7 @@
 .ipd-ring {
   position: absolute; margin: 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; pointer-events: auto;
   border-radius: calc(8px * var(--inv, 1));
-  box-shadow: 0 0 0 calc(2px * var(--inv, 1)) var(--ipd-accent), 0 0 0 calc(6px * var(--inv, 1)) color-mix(in srgb, var(--ipd-accent) 24%, transparent);
+  box-shadow: 0 0 0 calc(2px * var(--inv, 1)) var(--ipd-ring, var(--ipd-accent)), 0 0 0 calc(6px * var(--inv, 1)) color-mix(in srgb, var(--ipd-accent) 24%, transparent);
   animation: ipd-ring-in 0.35s var(--ipd-ease) 0.3s both;
 }
 .ipd-ring.is-dot { border-radius: 50%; }

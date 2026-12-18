@@ -37,6 +37,44 @@ export const loadShowcase = (dirArg) => {
   mkdirSync(work, { recursive: true });
   return { dir, file, cfg, work, base: cfg.product.url.replace(/\/+$/, '') };
 };
+// ── 색 배합
+// 섹션 배경(bg), 제목 글자(title), 포인트(accent), 말풍선·조작기 판(surface). 제품 색은 제품 화면에서 뽑은 포인트(theme.accent)를 쓴다.
+// 8종 모두 제목·설명·버튼·말풍선 글자 대비가 4.5:1 이상이다(가장 낮은 것이 주황 버튼 글자 4.8)
+export const PALETTES = {
+  product: { name: '제품 색', bg: '#f4f5f7', title: '#15171c', accent: null, surface: '#ffffff' },
+  orange: { name: '주황', bg: '#e9edeb', title: '#141a17', accent: '#cf3f12', surface: '#f8faf9' },
+  midnight: { name: '한밤', bg: '#222b27', title: '#f3f6f4', accent: '#ff7a50', surface: '#18201c' },
+  nightsea: { name: '밤바다', bg: '#101a2e', title: '#eef3ff', accent: '#7aa2ff', surface: '#1b2844' },
+  sea: { name: '바다', bg: '#e8f2f8', title: '#0d2433', accent: '#0a6ebd', surface: '#ffffff' },
+  forest: { name: '숲', bg: '#edf4ee', title: '#14261b', accent: '#1f7a4a', surface: '#ffffff' },
+  rose: { name: '장미', bg: '#fbeff2', title: '#2b141b', accent: '#c42d5c', surface: '#ffffff' },
+  mono: { name: '흑백', bg: '#ffffff', title: '#111417', accent: '#111417', surface: '#ffffff' },
+};
+const hex = (c) => { let h = String(c || '').trim().replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); return /^[0-9a-f]{6}$/i.test(h) ? '#' + h.toLowerCase() : null; };
+const lum = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, k) => s + v * [0.2126, 0.7152, 0.0722][k], 0);
+export const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const best = (c) => (contrast(c, '#ffffff') >= contrast(c, '#111417') ? '#ffffff' : '#111417');
+export const mixColor = (a, b, p) => '#' + [1, 3, 5].map((k) => Math.round(parseInt(a.slice(k, k + 2), 16) * p + parseInt(b.slice(k, k + 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('');
+// theme.palette 가 있으면 배합에서 색을 정하고 theme.custom 으로 하나씩 덮는다. 버튼 글자(onAccent)와 그림자(shadow)는 비워 두면 자동이다.
+// palette 가 없으면 예전 그대로(accent·surface·highlight)라 이미 만든 쇼케이스의 색은 바뀌지 않는다
+export const resolveTheme = (t = {}) => {
+  if (!t.palette) return { theme: t, warn: [] };
+  const p = PALETTES[t.palette];
+  if (!p) throw new Error(`theme.palette 는 ${Object.keys(PALETTES).join(', ')} 가운데 하나다: ${t.palette}`);
+  const c = { ...t.custom }, bad = Object.entries(c).filter(([, v]) => v && !hex(v)).map(([k]) => k);
+  if (bad.length) throw new Error(`theme.custom 의 색은 #rrggbb 꼴로 적는다: ${bad.join(', ')}`);
+  const pick = (k, d) => hex(c[k]) || d;
+  const bg = pick('bg', p.bg), title = pick('title', p.title), accent = pick('accent', p.accent || hex(t.accent) || '#5b52de'), surface = pick('surface', p.surface);
+  const onAccent = pick('onAccent', best(accent)), onSurface = best(surface);
+  const shadow = pick('shadow', lum(bg) < 0.2 ? '#000000' : mixColor(accent, '#15171c', 0.35));
+  const theme = { palette: t.palette, bg, title, accent, surface, onAccent, onSurface, shadow,
+    // 볼 곳 테두리는 밝은 제품 화면 위에 그린다. 포인트가 묻히면 진한 색으로
+    ring: contrast(accent, '#f5f6fa') >= 3 ? accent : '#111417', highlight: pick('highlight', accent) };
+  // 잘 안 읽히면 알리되 막지 않는다(사람이 일부러 고른 색일 수 있다)
+  const warn = [['제목 글자', title, bg], ['설명 글자', mixColor(title, bg, 0.74), bg], ['버튼 글자', onAccent, accent], ['말풍선 글자', onSurface, surface]]
+    .filter(([, a, b]) => contrast(a, b) < 4.5).map(([n, a, b]) => `색: ${n}가 배경과 잘 구분되지 않는다(대비 ${contrast(a, b).toFixed(1)}:1, 4.5:1 이상을 권한다)`);
+  return { theme, warn };
+};
 export const saveShowcase = (sc, raw) => writeFileSync(sc.file, JSON.stringify(raw, null, 2) + '\n');
 export const readRaw = (sc) => JSON.parse(readFileSync(sc.file, 'utf8'));
 

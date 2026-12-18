@@ -347,7 +347,7 @@
       call.style.top = spot[1] - (oy + h.y * ch) + 'px';
     }
 
-    // 색을 바꾼다. accent: 강조색, surface: 말풍선·조작 버튼의 판 색, highlight: 눌러야 할 요소에 까는 배경색.
+    // 색을 바꾼다. accent: 강조색, surface: 말풍선·조작 버튼의 판 색, highlight: 눌러야 할 요소에 까는 배경색, bg·title: 섹션 배경과 제목 글자, shadow: 그림자 색, ring: 볼 곳 테두리.
     // 그 위에 올라가는 글자색은 밝기를 보고 고른다(onAccent / onSurface 로 직접 줄 수도 있다)
     setTheme(t) {
       if (!t) return;
@@ -364,6 +364,8 @@
       if (t.surface) set('--ipd-on-surface', t.onSurface || on(t.surface));
       // 연결선: 어두운 판이면 판과 같은 색, 밝은 판이면 화면 위에서 보이도록 어두운 색
       if (t.surface) set('--ipd-line', on(t.surface) === '#fff' ? t.surface : '#16181d');
+      // 색 배합(엮을 때 엔진이 풀어 둔다): 섹션 배경·제목 글자·그림자·볼 곳 테두리
+      set('--ipd-bg', t.bg); set('--ipd-title', t.title); set('--ipd-shadow', t.shadow); set('--ipd-ring', t.ring);
     }
 
     fullscreen() {
