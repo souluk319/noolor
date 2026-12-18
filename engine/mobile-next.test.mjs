@@ -49,3 +49,41 @@ test('진행 막대와 다음 버튼을 같은 화면에서 각각 누를 수 �
     });
   }
 });
+
+test('미끄러져 들어오는 페이지: 움직임이 끝난 뒤 눌러 멀쩡한 버튼을 문제로 세지 않는다', async t => {
+  const work = join(ROOT, '.work');
+  mkdirSync(work, { recursive: true });
+  const dir = mkdtempSync(join(work, 'mobile-next-slide-'));
+  const sample = join(ROOT, 'examples', 'sample-showcase');
+  cpSync(join(sample, 'assets'), join(dir, 'assets'), { recursive: true });
+  cpSync(join(sample, 'showcase.json'), join(dir, 'showcase.json'));
+  build(dir);
+  const { server, url } = await startServer(dir);
+  t.after(() => server.close());
+  // 섹션이 보이면 0.3초 뒤부터 0.8초 동안 올라온다. 멈추지 않는 페이지는 끝없이 오르내린다
+  const SLIDE = '.ipd-player{transform:translateY(600px);transition:transform .8s ease-out .3s} .in>.ipd-player{transform:none}';
+  const FOREVER = '@keyframes bob{from{transform:translateY(0)}to{transform:translateY(200px)}} .ipd-player{animation:bob .7s linear infinite alternate}';
+  const open = async (browser, device, css) => {
+    const page = await browser.newPage(devices[device]);
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.addStyleTag({ content: 'html,body{overflow-x:hidden}' + css });
+    await page.evaluate(() => {
+      const space = document.createElement('div'); space.style.height = '1800px'; document.body.prepend(space); window.scrollTo(0, 0);
+      const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add('in')));
+      document.querySelectorAll('.ipd-player').forEach(el => io.observe(el.parentElement));
+    });
+    await page.waitForTimeout(1300);
+    return page;
+  };
+  for (const [type, device] of [[chromium, 'Pixel 7'], [webkit, 'iPhone 14']]) {
+    await t.test(device, async t => {
+      const browser = await type.launch();
+      t.after(() => browser.close());
+      const slid = await checkNext(await open(browser, device, SLIDE));
+      assert.deepEqual(slid.bad, []);
+      assert.equal(slid.clicks, 9);
+      const bob = await checkNext(await open(browser, device, FOREVER));
+      assert.ok(bob.bad.length && bob.bad.every(s => s.includes('움직임이 멈추지 않음')), JSON.stringify(bob));
+    });
+  }
+});
