@@ -59,14 +59,31 @@ const inPage = async (geo) => {
         out.images++;
         p.go(s.id, false);
         await sleep(45);
+        const d = p.design, r = (p.screen || el).getBoundingClientRect();
+        if (d) {
+          const ring = el.querySelector('.ipd-ring')?.getBoundingClientRect();
+          if (!ring || !cut(ring, r)) out.bad.push(`${id}/${s.id} 볼 곳 표시가 화면 밖`);
+          const one = el.querySelector('.ipd-canvas').getBoundingClientRect().width / (s.size?.width || 1568);
+          if (p.narrow && one < 0.6) out.bad.push(`${id}/${s.id} 모바일에서 제품 글자가 작음 (원래의 ${one.toFixed(2)}배)`);
+          if (d.guide !== 'bubble') {
+            const n = el.querySelector('.ipd-next').getBoundingClientRect(), say = el.querySelector('.ipd-say');
+            if (!n.width || (!say.textContent && s.hotspots?.[0]?.label)) out.bad.push(`${id}/${s.id} 아래 줄에 설명이나 다음 버튼이 없음`);
+            continue;
+          }
+        }
         const c = el.querySelector('.ipd-callout');
         if (!c) { out.bad.push(`${id}/${s.id} 말풍선 없음`); continue; }
-        const cr = c.getBoundingClientRect(), r = el.getBoundingClientRect();
+        const cr = c.getBoundingClientRect();
         if (cr.left < r.left + 1 || cr.right > r.right - 1 || cr.top < r.top + 1 || cr.bottom > r.bottom - 1) {
           out.bad.push(`${id}/${s.id} 말풍선이 화면 밖 [왼 ${Math.round(cr.left - r.left)}, 위 ${Math.round(cr.top - r.top)}, 오른 ${Math.round(r.right - cr.right)}, 아래 ${Math.round(r.bottom - cr.bottom)}]`);
         }
-        const tl = el.querySelector('.ipd-bar.tl').getBoundingClientRect();
-        if (!(cr.right < tl.left || cr.left > tl.right || cr.bottom < tl.top || cr.top > tl.bottom)) out.bad.push(`${id}/${s.id} 말풍선이 왼쪽 위 조작 버튼과 겹침`);
+        const tl = el.querySelector('.ipd-bar.tl')?.getBoundingClientRect();
+        if (tl && !(cr.right < tl.left || cr.left > tl.right || cr.bottom < tl.top || cr.top > tl.bottom)) out.bad.push(`${id}/${s.id} 말풍선이 왼쪽 위 조작 버튼과 겹침`);
+        if (d && s.hotspots[0].ref) {
+          // 볼 곳 테두리 가운데 화면에 보이는 부분을 말풍선이 얼마나 덮는가
+          const k = el.querySelector('.ipd-ring').getBoundingClientRect(), seen = cut(k, r), over = cut(cr, { left: Math.max(k.left, r.left), right: Math.min(k.right, r.right), top: Math.max(k.top, r.top), bottom: Math.min(k.bottom, r.bottom) });
+          if (seen > 0 && over / seen > 0.4) out.bad.push(`${id}/${s.id} 말풍선이 설명하는 요소를 덮음 (${Math.round(over / seen * 100)}%)`);
+        }
         const dot = el.querySelector('.ipd-hs-dot');
         if (dot) {
           const d = dot.getBoundingClientRect();
@@ -148,7 +165,7 @@ for (const t of targets) {
     await player.locator('.ipd-chapter button').first().click();
     await page.waitForTimeout(700);
     const atImage = await p0();
-    await player.locator('.ipd-callout button').first().click();
+    await player.locator('.ipd-callout button').or(page.locator('[data-guide=line] .ipd-next, [data-guide=mini] .ipd-next')).first().click();
     await page.waitForTimeout(300);
     const atNext = await p0();
     const isVideo = await page.evaluate(() => document.querySelector('.ipd-player').__ipd.current.type === 'video');
@@ -207,7 +224,7 @@ if (flags.has('--timeline')) {
     await p.waitForFunction(() => document.querySelector('#p').__ipd);
     await p.addStyleTag({ content: '.ipd-canvas,.ipd-hotspots{transition:none!important}' });
     const runs = await p.evaluate(() => { const x = document.querySelector('#p').__ipd; const seen = new Set(), out = []; for (const v of x.pos.values()) if (!seen.has(v.run)) { seen.add(v.run); out.push(v.run); } return out; });
-    const r = await p.locator('#p').boundingBox();
+    const r = await p.evaluate(() => { const x = document.querySelector('#p'), b = (x.__ipd.screen || x).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; });
     for (const run of runs) {
       for (const startAt of [...new Set([0, Math.floor(run.length / 2), run.length - 1])]) {
         for (let k = 0; k < run.length; k++) {

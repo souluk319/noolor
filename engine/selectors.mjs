@@ -58,10 +58,28 @@ function describe(el) {
   return { role, name, section: section === name ? '' : section, box, candidates };
 }
 
+const isSensitive = (cfg) => (s) => findSensitive(s, cfg.sensitive, cfg.sensitiveAllow).length > 0;
+
+// 후보 가운데 그 요소 하나만 가리키는 것을 고른다. 이름이 같거나 숨은 복제본이 있으면 첫 번째 것을 임의로 고르지 않는다.
+async function pickAt(page, cfg, handle, candidates) {
+  for (const spec of candidates) {
+    if (isSensitive(cfg)(JSON.stringify(spec))) continue;
+    const exact = await loc(page, spec, {}, cfg).evaluateAll((nodes, original) =>
+      nodes.length === 1 && nodes[0] === original && original.isConnected, handle).catch(() => false);
+    if (exact) return spec;
+  }
+}
+
+// 요소 하나의 촬영용 위치 지정. 하나로 가리킬 수 없으면 null
+export async function selectorOf(page, cfg, handle) {
+  const info = await handle.evaluate(describe).catch(() => null);
+  return (info && await pickAt(page, cfg, handle, info.candidates)) || null;
+}
+
 export async function collectSelectors(page, cfg, limit = 100) {
   const selectors = [], selectorNotes = [];
   const handles = await page.locator(targets).elementHandles();
-  const sensitive = (s) => findSensitive(s, cfg.sensitive, cfg.sensitiveAllow).length > 0;
+  const sensitive = isSensitive(cfg);
   let missed = 0;
   try {
     for (const handle of handles) {
@@ -75,14 +93,7 @@ export async function collectSelectors(page, cfg, limit = 100) {
       const { candidates, ...entry } = info;
       if (sensitive(entry.name)) entry.name = '(민감 정보 후보)';
       if (sensitive(entry.section)) entry.section = '';
-      for (const spec of candidates) {
-        if (sensitive(JSON.stringify(spec))) continue;
-        const match = loc(page, spec, {}, cfg);
-        // 이름이 같거나 숨은 복제본이 있으면 첫 번째 것을 임의로 고르지 않는다.
-        const exact = await match.evaluateAll((nodes, original) =>
-          nodes.length === 1 && nodes[0] === original && original.isConnected, handle).catch(() => false);
-        if (exact) { entry.at = spec; break; }
-      }
+      entry.at = await pickAt(page, cfg, handle, candidates);
       if (entry.at) selectors.push(entry);
       else missed++;
     }

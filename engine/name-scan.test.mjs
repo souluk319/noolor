@@ -29,6 +29,11 @@ test('이름 단서와 예외를 함께 검사하고 경고에 원문을 남기�
     '<div style="filter:blur(7px)">㈜연습용</div><p>담당자: 미지정</p><span>담당자</span><span>데모 사용자</span>' +
     '<label>담당자<input type="password" value="가나별"></label><p>Client: Sample Co</p><p>가나별님</p>');
   assert.deepEqual(await page.evaluate(scanNames, ['sample co', '가나별']), []);
+  // 라벨 낱말로 시작하는 보통 글은 이름이 아니다
+  await page.setContent('<h3>조직 준비</h3><p>조직 문서나 검토 기록이 필요한 항목입니다. 상세에서 추가하세요.</p><p>회사 규정을 확인하세요</p><p>고객사 정보를 먼저 확인합니다</p>');
+  assert.deepEqual(await page.evaluate(scanNames), []);
+  await page.setContent('<p>고객사 별사탕</p><p>회사명 노을상자</p><p>조직: 종이구름</p><p>담당자 가나별</p>');
+  assert.deepEqual((await page.evaluate(scanNames)).map((h) => h.kind).sort(), ['고객사', '고객사', '고객사', '사람']);
 });
 
 test('촬영 결과에 이름 후보가 남고, 가린 뒤 재촬영하면 통과한다', async (t) => {
