@@ -185,3 +185,34 @@ test('탭과 액자(iframe)로 넣어도 높이가 내용에 맞는다', async (
     await page.context().close();
   }
 });
+
+test('모서리 버튼: 평소 살짝 투명(뒤가 비침), 올리면 진하게, 누르기는 그대로', async () => {
+  for (const design of [null, { layout: 'remote', guide: 'bubble', controls: 'overlay' }]) {
+    const dir = make(design); build(dir);
+    const page = await open(dir, PC), ids = await images(page);
+    await go(page, ids[1]); await page.waitForTimeout(300);
+    const bars = page.locator('.ipd-bar').filter({ has: page.locator('.ipd-btn:visible') });
+    const n = await bars.count();
+    assert.ok(n > 0, '보이는 모서리 버튼이 있다');
+    await page.mouse.move(2, 2); await page.waitForTimeout(400);
+    for (let i = 0; i < n; i++) {
+      const o = await bars.nth(i).evaluate((e) => +getComputedStyle(e).opacity);
+      assert.ok(o > 0.5 && o < 0.9, `평소 투명도 ${o}`);
+    }
+    const btn = bars.first().locator('.ipd-btn:visible').first();
+    await btn.hover(); await page.waitForTimeout(400);
+    assert.equal(await bars.first().evaluate((e) => +getComputedStyle(e).opacity), 1, '올리면 진하게');
+    // 누른 뒤 마우스가 떠나면 다시 투명해진다(누른 버튼에 남은 포커스 때문에 진하게 남지 않는다)
+    await btn.click(); await page.mouse.move(2, 2); await page.waitForTimeout(400);
+    assert.ok(await bars.first().evaluate((e) => +getComputedStyle(e).opacity) < 0.9, '누른 뒤 손을 떼면 다시 투명');
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  }
+  // 마우스가 없는 모바일은 조금 더 진하게
+  const dir = make(null); build(dir);
+  const page = await open(dir, MOBILE), ids = await images(page);
+  await go(page, ids[1]); await page.waitForTimeout(300);
+  const o = await page.locator('.ipd-bar').first().evaluate((e) => +getComputedStyle(e).opacity);
+  assert.ok(o >= 0.8 && o < 1, `모바일 평소 투명도 ${o}`);
+  await page.context().close();
+});
