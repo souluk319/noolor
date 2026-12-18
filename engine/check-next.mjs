@@ -5,6 +5,16 @@ import { fileURLToPath } from 'node:url';
 import { chromium, devices, webkit } from 'playwright';
 import { startServer } from './serve.mjs';
 
+const settled = async (button, ms = 2500) => {
+  let last = null;
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    const box = await button.boundingBox();
+    if (box && last && ['x', 'y', 'width', 'height'].every((k) => Math.abs(box[k] - last[k]) < 0.5)) return box;
+    last = box; await new Promise((r) => setTimeout(r, 80));
+  }
+  return null;
+};
+
 export async function checkNext(page) {
   const bad = [];
   let clicks = 0;
@@ -40,7 +50,10 @@ export async function checkNext(page) {
         if (!(await button.isVisible())) { bad.push(label + ' 다음 버튼 없음'); continue; }
         // 제품 화면 칸이 화면보다 길 수 있는 새 배치에서는 버튼이 보이는 곳까지 내린다
         if (await root.evaluate(el => el.classList.contains('ipd-d'))) await button.scrollIntoViewIfNeeded();
-        const box = await button.boundingBox();
+        // 쇼케이스 섹션이 미끄러져 들어오는 페이지에서는 버튼이 움직이는 중에 재면 빈 곳을 누른다.
+        // 이어서 두 번 잰 자리가 같을 때까지 기다리고, 2.5초 안에 멈추지 않으면 따로 적는다
+        const box = await settled(button);
+        if (!box) { bad.push(label + ' 다음 버튼 움직임이 멈추지 않음'); continue; }
         const x = box.x + box.width / 2, y = box.y + box.height / 2;
         const hit = await button.evaluate((b, { x, y }) => {
           const top = document.elementFromPoint(x, y);
