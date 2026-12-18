@@ -1,5 +1,6 @@
 // 시작: 쇼케이스 폴더를 만든다.
-// 실행: node engine/init.mjs <만들 폴더> --name=제품이름 --url=https://… [--env=staging|demo|production] [--user-env=이름 --pass-env=이름] [--audience="누가 보는가"]
+// 실행: node engine/init.mjs <만들 폴더> --name=제품이름 --url=https://… [--env=staging|demo|production] [--user-env=이름 --pass-env=이름] [--audience="누가 보는가"] [--device="Pixel 7"]
+//   --device 를 주면 제품의 모바일 화면(390×844)을 찍는 쇼케이스가 된다
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { saveShowcase, say, syncPlayer } from './lib.mjs';
@@ -13,7 +14,7 @@ mkdirSync(dir, { recursive: true });
 const cfg = {
   version: 1,
   product: { name: opt('name') || new URL(url).hostname, url: url.replace(/\/+$/, ''), environment: opt('env') || '확인 필요', audience: opt('audience') || '확인 필요' },
-  browser: { viewport: { width: 1568, height: 782 }, dpr: 2, locale: 'ko-KR', timezone: 'Asia/Seoul', colorScheme: 'light' },
+  browser: { ...(opt('device') ? { device: opt('device'), viewport: { width: 390, height: 844 } } : { viewport: { width: 1568, height: 782 } }), dpr: 2, locale: 'ko-KR', timezone: 'Asia/Seoul', colorScheme: 'light' },
   ...(opt('user-env') ? { login: { path: '/', userEnv: opt('user-env'), passEnv: opt('pass-env') || 'PASS' } } : {}),
   app: { ready: 'body', main: null },
   theme: { accent: '#12a58c', surface: '#16181d', highlight: '#12a58c' },

@@ -496,6 +496,17 @@
 .ipd-d.is-narrow:is([data-guide="line"], [data-guide="mini"]) .ipd-ctl { width: 100%; gap: 10px; }
 .ipd-d.is-narrow:is([data-guide="line"], [data-guide="mini"]) .ipd-say { display: flex; flex: 1; align-items: center; min-height: 2.9em; }
 
+/* 세로로 긴 제품 화면(모바일로 찍은 것): 제목·기기·조작 줄을 가운데에 모은다. 기기 폭은 player.js 가 화면 높이에 맞춰 정한다 */
+.ipd-player.is-tall { margin-inline: auto; }
+.ipd-d.is-tall { padding-block: 26px 18px; }
+.ipd-d.is-tall .ipd-screen { margin-inline: auto; border-radius: 26px; }
+.ipd-d.is-tall:is([data-layout="remote"], [data-layout="stage"], .is-narrow) .ipd-head, .ipd-d.is-tall[data-layout="stage"] .ipd-head { text-align: center; margin: 0 auto 18px; }
+.ipd-d.is-tall[data-layout="stage"]:not(.is-narrow) .ipd-head h2 { font-size: 2.2em; }
+.ipd-d.is-tall .ipd-dock { width: 100%; max-width: 460px; margin: 12px auto 0; }
+.ipd-d.is-tall .ipd-chapter { padding-inline: 22px; }
+.ipd-d.is-tall .ipd-chapter h2 { font-size: 1.6em; }
+.ipd-d.is-tall .ipd-callout { max-width: 15.5em; }
+
 .ipd-d:fullscreen { display: block; overflow-y: auto; border-radius: 0; background: var(--ipd-bg); padding: 24px max(24px, calc((100vw - (100vh - 220px) / var(--ipd-a, 0.5)) / 2)); }
 @media (prefers-reduced-motion: reduce) { .ipd-ring { animation: none; } }
 

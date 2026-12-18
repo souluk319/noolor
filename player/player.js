@@ -85,10 +85,29 @@
 
     url(p) { return new URL(p, this.base).href; }
 
+    // 찍은 화면의 폭(css px)
+    deviceWidth() { const s = this.flow.steps.find((x) => x.size && x.size.width); return (s && s.size.width) || 390; }
+
+    // 세로로 긴 제품 화면의 폭: 제목과 조작 줄까지 합쳐 화면 높이 안에 들어오게 한다. 너무 작아지면(높이 440 아래) 넘치더라도 읽히는 쪽을 고른다
+    fitTall(a) {
+      const s = this.screen; s.style.width = '100%';
+      const rest = this.root.offsetHeight - s.offsetHeight, full = s.clientWidth;
+      // 액자(iframe) 안에서는 창 높이가 곧 우리 높이라 기준이 되지 못한다. 기기 화면의 높이로 잡는다
+      const room = window.parent === window ? window.innerHeight : window.screen.availHeight * 0.85;
+      s.style.width = Math.floor(Math.min(full, this.deviceWidth(), Math.max(440, room - rest - 2) / a)) + 'px';
+    }
+
     build() {
       const r = this.root;
       r.innerHTML = '';
-      if (!this.design) r.style.aspectRatio = String(1 / (this.flow.aspectRatio || 0.5625));
+      // 세로로 긴 제품 화면(모바일로 찍은 것)은 폭을 다 쓰면 몇 화면 높이가 된다. 화면 높이를 넘지 않게 기기 폭 정도로 가운데에 둔다
+      const a = this.flow.aspectRatio || 0.5625;
+      this.tall = a > 1.2;
+      r.classList.toggle('is-tall', this.tall);
+      if (!this.design) {
+        r.style.aspectRatio = String(1 / a);
+        if (this.tall) { r.style.maxWidth = `min(${this.deviceWidth()}px, calc((100vh - 24px) / ${a}))`; r.closest('.ipd-shell')?.classList.add('is-flow'); }
+      }
       r.tabIndex = 0;
       r.setAttribute('role', 'region');
       r.setAttribute('aria-label', this.flow.title || 'Product demo');
@@ -180,10 +199,12 @@
 
       const fit = () => {
         if (this.design) { this.fitDesign(); return; }
-        r.style.fontSize = clamp(r.clientWidth / 82, 7, 22) + 'px';
+        r.style.fontSize = (this.tall ? 13 : clamp(r.clientWidth / 82, 7, 22)) + 'px';
         this.placeCallouts();
       };
       new ResizeObserver(fit).observe(r);
+      // 창 높이가 바뀌면 세로 화면의 크기를 다시 정한다. 모바일은 주소창이 들고 날 때마다 흔들리므로 폭이 바뀔 때만 한다
+      if (this.tall && this.design && window.matchMedia('(hover: hover)').matches) window.addEventListener('resize', fit);
       fit();
     }
 
@@ -241,10 +262,12 @@
       r.classList.toggle('is-narrow', this.narrow);
       r.style.fontSize = clamp(W / 76, 14, 17) + 'px';
       r.style.setProperty('--ipd-a', String(a));
-      this.screen.style.aspectRatio = String(1 / (this.narrow ? Math.max(a, 1.12) : this.design.layout === 'story' ? Math.max(a, 0.62) : a));
+      if (this.tall) this.placeControls(false);
+      this.screen.style.aspectRatio = String(1 / (this.tall ? a : this.narrow ? Math.max(a, 1.12) : this.design.layout === 'story' ? Math.max(a, 0.62) : a));
+      if (this.tall) this.fitTall(a);
       const w = this.stage.clientWidth, h = this.stage.clientHeight, cw = Math.max(w, h / a);
       // 제품 화면 칸이 좁으면(모바일, 태블릿의 이야기 배치) 제어기가 화면을 많이 가리므로 늘 아래에 둔다
-      this.placeControls(this.design.guide === 'bubble' && this.design.controls !== 'below' && w > 640);
+      this.placeControls(this.design.guide === 'bubble' && this.design.controls !== 'below' && w > 640 && !this.tall);
       this.cover = [cw / w, (cw * a) / h];
       for (const n of [this.canvas, this.hotspots]) { n.style.width = cw + 'px'; n.style.height = cw * a + 'px'; }
       if (!this.current) return;
@@ -257,9 +280,10 @@
     focus(step) {
       const h = step.hotspots && step.hotspots[0];
       if (!h) return step.zoom;
-      if (!this.narrow) return step.zoom || { level: 1, x: h.x, y: h.y };
       const w = this.stage.clientWidth, H = this.stage.clientHeight, cw = w * this.cover[0], ch = H * this.cover[1];
       const one = cw / ((step.size && step.size.width) || 1568); // 확대하지 않았을 때 제품 글자가 줄어드는 비율
+      // 모바일로 찍은 화면은 모바일에서도 전체가 읽힌다. 화면이 짧아 작아졌을 때만 볼 곳을 확대한다
+      if (!this.narrow || (this.tall && one >= 0.66)) return step.zoom || { level: 1, x: h.x, y: h.y };
       const b = (!h.pinned && (h.box || h.mark || h.ref)) || { x: h.x, y: h.y, w: 0, h: 0 };
       const whole = Math.min(b.w ? (w * 0.9) / (b.w * cw) : 9, b.h ? (H * 0.55) / (b.h * ch) : 9); // 요소 전체가 들어오는 배율
       const L = Math.max(1, 0.64 / one, Math.min(whole, Math.max((step.zoom && step.zoom.level) || 1, 0.82 / one)));

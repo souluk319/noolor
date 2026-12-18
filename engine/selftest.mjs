@@ -290,6 +290,12 @@ finally {
     if (existsSync(f)) writeFileSync(f, readFileSync(f, 'utf8').replaceAll(app.url, SAMPLE_URL));
   }
 }
+// 제품의 모바일 화면 찍기: 둘러보기부터 6가지 환경 점검, 페이지에서의 높이까지(3분쯤 걸려 --full 에서만)
+if (full) {
+  const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'mobile-capture.test.mjs')], { encoding: 'utf8', cwd: ROOT });
+  const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
+  ok('모바일 화면 찍기: 처음부터 끝까지', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
+}
 // 밖에 나가면 안 되는 설정을 작업 폴더에 따로 두는지
 {
   const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'private-config.test.mjs')], { encoding: 'utf8', cwd: ROOT });

@@ -3,16 +3,16 @@
 // 실행: node engine/session.mjs <쇼케이스 폴더> [--wait=600]   → 창이 뜨면 사람이 로그인한다. 제품 화면이 뜨면 저장하고 닫는다
 // 결과: <작업 폴더>/session.json (로그인 상태가 든 파일이다. 남에게 주지 않는다). 지우면 원래 방식(.env 계정)으로 돌아간다
 import { join } from 'node:path';
-import { loadShowcase, say } from './lib.mjs';
+import { contextOf, loadShowcase, say } from './lib.mjs';
 const args = process.argv.slice(2);
 const sc = loadShowcase(args.find((a) => !a.startsWith('--')));
 const wait = (Number(args.find((a) => a.startsWith('--wait='))?.slice(7)) || 600) * 1000;
 const { chromium } = await import('playwright');
-const b = sc.cfg.browser, L = sc.cfg.login, A = sc.cfg.app;
+const b = sc.cfg.browser, L = sc.cfg.login, A = sc.cfg.app, options = await contextOf(b);
 // 시험용: --debug-port 를 주면 다른 프로그램이 이 창에 붙어 사람 대신 로그인해 볼 수 있다(자체 시험이 견본 제품에서만 쓴다)
 const dbg = args.find((a) => a.startsWith('--debug-port='))?.slice(13);
 const browser = await chromium.launch({ headless: args.includes('--headless'), args: dbg ? [`--remote-debugging-port=${dbg}`] : [] });
-const ctx = await browser.newContext({ viewport: b.viewport, locale: b.locale, timezoneId: b.timezone, colorScheme: b.colorScheme });
+const ctx = await browser.newContext(options);
 const page = await ctx.newPage();
 await page.goto(sc.base + (L?.path || '/'));
 say(`창이 떴습니다. ${sc.base} 에 직접 로그인하세요. 제품 화면이 뜨면 알아서 저장하고 닫습니다 (기다리는 시간 ${wait / 1000}초)`);
