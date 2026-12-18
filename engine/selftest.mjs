@@ -3,7 +3,7 @@
 // 실행: npm run selftest [-- --full]   (--full 이면 점검을 6가지 환경 전부에서 한다)
 // 결과물은 지우지 않는다: examples/sample-showcase/, examples/sample-site/
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +17,8 @@ const SAMPLE_URL = 'http://localhost:4391';
 const dir = join(ROOT, 'examples', 'sample-showcase');
 const site = join(ROOT, 'examples', 'sample-site');
 const full = process.argv.includes('--full');
+// --auto: 견본 제품을 MCP 도구 하나(productshow_auto)로 처음부터 끝까지 실제로 만든다. AI(claude 명령)를 부르고 5분 안팎 걸려 따로 켠다
+const realAuto = process.argv.includes('--auto');
 const results = [];
 const ok = (name, pass, note = '') => { results.push({ name, pass }); console.log(`${pass ? '✔' : '✘'} ${name}${note ? '  ' + note : ''}`); };
 
@@ -81,12 +83,18 @@ try {
   const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'selftest', version: '0' } });
   ok('MCP 서버가 응답한다', init.result?.serverInfo?.name === 'productshow');
   const list = (await rpc('tools/list')).result.tools;
-  ok('도구 15개가 보인다', list.length === 15 && list.every((t) => t.description && t.inputSchema), list.map((t) => t.name.replace('productshow_', '')).join(' '));
+  ok('도구 16개가 보인다', list.length === 16 && list.every((t) => t.description && t.inputSchema), list.map((t) => t.name.replace('productshow_', '')).join(' '));
   ok('없는 도구는 오류로 답한다', (await tool('nope')).isError);
   ok('필수 값이 빠지면 오류로 답한다', (await tool('build')).isError);
   ok('절차서를 돌려준다', /## 2\. 둘러보기/.test((await tool('playbook')).text));
   ok('절차서의 한 부분만 돌려준다', (await tool('playbook', { section: '7' })).text.startsWith('## 7.'));
   ok('showcase.json 쓰는 법을 돌려준다', /읽기 전용 잠금/.test((await tool('reference')).text));
+  // 자동으로 만들기 도구: 시작 전 확인과 기록 읽기(실제로 도는 것은 --auto)
+  {
+    const empty = join(ROOT, '.work', 'selftest-auto-empty'); mkdirSync(empty, { recursive: true });
+    const st = await tool('auto', { dir: empty, action: 'status' }), go = await tool('auto', { dir: empty });
+    ok('자동 만들기 도구: 기록이 없으면 그렇다고, showcase.json 이 없으면 init 부터 하라고 답한다', st.isError && /돌린 기록이 없다/.test(st.text) && go.isError && /productshow_init/.test(go.text), st.text + ' / ' + go.text);
+  }
   // 민감 정보 꼴: 줄표·밑줄로 이은 사설 IP도 잡고, 날짜·버전·공인 IP는 잡지 않는다
   const ipOf = (s) => findSensitive(s).filter((h) => h.kind === '내부 IP 꼴').length;
   ok('민감 정보: 줄표·밑줄로 이은 사설 IP를 찾는다', ['ssh-192-168-0-10-ab12', 'node_10_0_3_7', '10.0.3.7'].every((s) => ipOf(s) === 1));
@@ -108,6 +116,19 @@ try {
   const ex = await tool('explore', { dir });
   ok('둘러보기: 메뉴 3개를 읽는다', /메뉴 3개/.test(ex.text) && /반품.*비어 있음|비어 있음.*반품/s.test(ex.text), ex.text.split('\n')[0]);
   ok('둘러보기: 가린 이름·이메일이 화면에 남지 않는다', !/민감 정보처럼 보이는 것이 있는 화면/.test(ex.text));
+
+  if (realAuto) {
+    const adir = join(ROOT, '.work', 'selftest-auto-mcp', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-'));
+    await tool('init', { dir: adir, url: app.url, name: 'Parcel Desk', environment: 'demo', userEnv: 'PD_ID', passEnv: 'PD_PASS', audience: '배송 운영 담당자' });
+    writeFileSync(join(adir, '.env'), 'PD_ID=demo\nPD_PASS=demo-only\n');
+    const ac = JSON.parse(readFileSync(join(adir, 'showcase.json'), 'utf8'));
+    Object.assign(ac, { mask: [['김민수', 'g', '데모 사용자']] }); ac.login.done = 'nav';
+    writeFileSync(join(adir, 'showcase.json'), JSON.stringify(ac, null, 2));
+    const s0 = await tool('auto', { dir: adir });
+    let st = s0, t0 = Date.now();
+    while (!s0.isError && /^돌고 있다|^시작했다/.test(st.text) && Date.now() - t0 < 30 * 60e3) { await new Promise((r) => setTimeout(r, 10e3)); st = await tool('auto', { dir: adir, action: 'status' }); }
+    ok('자동 만들기 도구: 주소와 계정만 있는 폴더에서 견본 제품 쇼케이스를 "남은 것 없음"으로 만든다', /^끝: 남은 것 없음/.test(st.text), st.text.split('\n').slice(0, 6).join(' | '));
+  }
 
   // 자동으로 만들기: 주소만 있는 새 폴더에서 장면을 찾고, 문구만 채워 초안을 만든 뒤 찍고 엮고 점검한다(설정을 손으로 적지 않는다)
   {
@@ -266,6 +287,12 @@ finally {
   const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'scenes.test.mjs')], { encoding: 'utf8', cwd: ROOT });
   const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
   ok('장면 찾기·초안: 판단 규칙 시험', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
+}
+// 자동으로 만들기의 판단과 순서: 이야기·문구·사진 검토·시험용 이름 정리, 다시 찍기·점검 고치기·다시 하기(도구와 AI 를 가짜로 바꿔 끼운다)
+{
+  const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'write.test.mjs')], { encoding: 'utf8', cwd: ROOT });
+  const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
+  ok('자동 만들기: 판단 규칙과 순서 시험', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
 }
 // 영상 부품: 로딩 구간 빼기와 누름 표시(각각 견본 앱을 따로 띄워 본다)
 {
