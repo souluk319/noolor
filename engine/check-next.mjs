@@ -26,6 +26,7 @@ export async function checkNext(page) {
         }
         return {
           flow: p.flow.id,
+          guide: el.dataset.guide,
           steps: [...p.steps.values()].filter(s => s.type === 'image')
             .map(s => ({ id: s.id, next: s.hotspots?.[0]?.target || s.next || p.nextId(s) })),
         };
@@ -34,8 +35,11 @@ export async function checkNext(page) {
       for (const { id, next } of data.steps) {
         const label = data.flow + '/' + id;
         await root.evaluate((el, id) => el.__ipd.go(id, false), id);
-        const button = root.locator('.ipd-callout-next').first();
+        // 한 줄·미니는 말풍선이 없고 화면 아래의 다음 버튼을 누른다
+        const button = root.locator(/^(line|mini)$/.test(data.guide || '') ? '.ipd-next' : '.ipd-callout-next').first();
         if (!(await button.isVisible())) { bad.push(label + ' 다음 버튼 없음'); continue; }
+        // 제품 화면 칸이 화면보다 길 수 있는 새 배치에서는 버튼이 보이는 곳까지 내린다
+        if (await root.evaluate(el => el.classList.contains('ipd-d'))) await button.scrollIntoViewIfNeeded();
         const box = await button.boundingBox();
         const x = box.x + box.width / 2, y = box.y + box.height / 2;
         const hit = await button.evaluate((b, { x, y }) => {
