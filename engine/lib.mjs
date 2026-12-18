@@ -1,7 +1,7 @@
 // 모든 도구가 같이 쓰는 부분: 설정 읽기, 브라우저 열기, 로그인, 읽기 전용 잠금, 요소 찾기.
 // 쇼케이스 폴더 하나 = showcase.json + assets/ + flows/ + player/ (+ 작업 기록 폴더)
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, cpSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -60,7 +60,7 @@ export const loadEnv = (dir) => {
 // 재생기 두 파일을 쇼케이스 폴더에 맞춰 둔다(도구에 든 것이 기준이다)
 export const syncPlayer = (dir) => {
   mkdirSync(join(dir, 'player'), { recursive: true });
-  for (const f of ['player.js', 'player.css']) cpSync(join(ROOT, 'player', f), join(dir, 'player', f));
+  for (const f of ['player.js', 'player.css']) copyFileSync(join(ROOT, 'player', f), join(dir, 'player', f));
 };
 
 // ── 읽기 전용 잠금

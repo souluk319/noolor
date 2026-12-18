@@ -289,7 +289,8 @@ try {
     // 다시 찍을 때는 기존 결과를 지우지 않고 날짜 폴더로 복사해 둔다
     if (existsSync(join(out, 'meta.json'))) {
       const bk = join(sc.work, 'backup', `${name}-${stamp}`);
-      cpSync(out, bk, { recursive: true });
+      // filter 를 빼지 않는다: 윈도의 Node 24 는 filter 없이 한글 경로의 폴더를 복사하면 오류 글도 없이 죽는다
+      cpSync(out, bk, { recursive: true, filter: () => true });
       say('기존 결과 보존:', bk);
     }
     mkdirSync(out, { recursive: true });
