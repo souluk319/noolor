@@ -117,6 +117,17 @@ node codex/install.mjs --project="../my-site"
 
 등록을 확인한 뒤 새 대화에서 `productshow_doctor`를 실행합니다. Node.js, Playwright, 브라우저 세 종류와 FFmpeg의 설치 상태가 나옵니다. Chromium은 화면 촬영에 쓰고, Firefox와 WebKit으로는 같은 데모가 다른 브라우저에서도 제대로 보이는지 확인합니다.
 
+### 업데이트
+
+새 판이 나오면 마켓플레이스 목록을 새로 받은 뒤 플러그인을 업데이트하고, Claude Code나 Codex를 다시 여세요.
+
+```sh
+claude plugin marketplace update cywell-tools
+claude plugin update productshow@cywell-tools
+```
+
+Codex는 `codex plugin marketplace upgrade cywell-tools`로 목록을 새로 받은 뒤 다시 열면 됩니다. `claude plugin list`에서 버전을 확인할 수 있습니다. 소스 코드를 직접 쓰는 경우에는 저장소에서 `git pull`과 `npm ci`를 실행합니다.
+
 바로 시작하려면 [내 제품으로 만들기](#내-제품으로-만들기)로 이동하세요. 아래 예제로 에디터를 먼저 사용해 봐도 좋습니다.
 
 ## 예제 실행
@@ -228,6 +239,7 @@ node engine/check.mjs .work/lesson
 | 명령 | 검사 내용 |
 | --- | --- |
 | `check.mjs` | 브라우저와 화면 크기를 바꿔 가며 이미지가 빠졌는지, 말풍선이 설명 대상을 가리거나 화면 밖으로 나가는지 확인합니다. `--timeline`을 붙이면 진행 표시줄의 각 단계도 클릭합니다. 아래의 모바일 **다음** 버튼 검사도 함께 합니다. |
+| `pinscan.mjs` | 핀 밑 살피기. 단계마다 핀이 놓인 자리의 그림을 읽어 핀이 글자나 아이콘 위에 얹혔는지 봅니다. `check.mjs`는 핀이 가리키는 요소의 글자만 보지만, 이 검사는 그 옆의 다른 글자까지 잡습니다. `--fix`를 붙이면 걸린 핀을 요소 바깥 빈자리로 옮기고 다시 엮습니다(누를 곳 단계와 직접 옮긴 핀은 그대로 둡니다). 대화에서는 `productshow_check`에 `pins: true`를 지정합니다. |
 | `check-next.mjs` | 모바일 **다음** 버튼 검사만 따로 합니다. Pixel 7과 iPhone 14의 화면과 터치 동작을 모사한 브라우저에서 **다음**을 누를 때마다 장면이 바뀌는지 확인합니다. 데모가 미끄러져 들어오는 페이지에서는 움직임이 끝난 뒤 누르고, 계속 움직이면 ‘움직임이 멈추지 않음’으로 알려 줍니다. |
 
 `check.mjs`는 Chromium의 데스크톱·태블릿·휴대폰, Firefox의 데스크톱, WebKit의 데스크톱·iPhone 환경에서 실행됩니다. 빠른 점검(`--quick`)은 모바일 **다음** 버튼 검사를 건너뛰고, 보고서에 건너뛰었다고 적습니다.
