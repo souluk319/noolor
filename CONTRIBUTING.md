@@ -82,6 +82,7 @@ git branch -r --list "origin/work/*"                  # 지금 진행 중인 작
 | `work/<이슈 번호>-<주제>` | 이슈 하나. 예: `work/12-pin-overlap`, `work/15-guide-colors` | 그 이슈를 맡은 에이전트 하나 |
 
 - 작업 브랜치는 항상 최신 `origin/dev` 에서 딴다. `main` 에서 따지 않는다
+- 플러그인 설치본은 `main` 을 받아 가고, **버전이 바뀌어야** 업데이트로 본다. 사용자에게 나가는 변경을 `main` 에 올릴 때 `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `package.json`(+ `package-lock.json`) 의 `version` 을 같은 값으로 올린다
 - 브랜치 하나에 이슈 하나, PR 하나. 하다가 다른 문제를 발견하면 새 이슈를 낸다(1-4)
 - 에이전트는 `main` 에 커밋·푸시·합치기를 하지 않는다. `dev` → `main` 은 사람이 한다
 - 강제 푸시(`--force`), 남의 브랜치 리베이스·삭제는 하지 않는다. 내 브랜치를 `dev` 에 맞출 때는 `git merge origin/dev` 로 한다
