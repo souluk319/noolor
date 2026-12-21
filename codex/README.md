@@ -7,7 +7,7 @@ codex plugin marketplace add souluk319/noolor
 codex plugin add productshow@cywell-tools
 ```
 
-Codex를 다시 열고 새 대화에서 `$productshow`를 입력하세요. 스킬 목록에 `productshow:productshow`로 표시되면 해당 항목을 선택합니다. ProductShow 스킬과 MCP 도구 13개가 함께 등록됩니다.
+Codex를 다시 열고 새 대화에서 `$productshow`를 입력하세요. 스킬 목록에 `productshow:productshow`로 표시되면 해당 항목을 선택합니다. ProductShow 스킬과 MCP 도구 16개가 함께 등록됩니다.
 
 ## 첫 실행
 
