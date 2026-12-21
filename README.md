@@ -172,6 +172,10 @@ $productshow https://demo.example.com
 
 [스킬 사용 예시 GIF](docs/readme/skill.gif)는 구성안을 검토하는 대화를 짧게 재구성한 그림입니다. 세부 절차는 [제작 가이드](skills/productshow/playbook.md)에 나와 있습니다.
 
+**모바일 화면으로 만들기.** 제품의 모바일 화면을 보여 주려면 작업 폴더를 만들 때 `node engine/init.mjs`에 `--device="Pixel 7"`을 붙입니다. 아직 `/productshow`나 MCP 도구로는 기기를 고를 수 없습니다. 이미 만든 폴더라면 `showcase.json`의 `browser`에 `"device": "Pixel 7"`을 적고 둘러보기부터 다시 합니다. 그러면 둘러보기·로그인·촬영을 모두 그 휴대폰처럼 화면 폭 390×844, 터치, 모바일 브라우저로 합니다. 완성된 세로 화면은 페이지 가운데에 휴대폰 폭으로 놓이고, 제목과 조작 줄까지 화면 높이 안에 들어옵니다. PC 화면과 모바일 화면을 둘 다 보여 주려면 작업 폴더를 따로 만듭니다. 자세한 설정은 [쇼케이스 설정](skills/productshow/reference.md)에 있습니다.
+
+**폴더를 넘겨도 나가지 않는 설정.** 제품 주소, 시험용 이름을 바꾸는 규칙(`mask`), 금지어(`sensitive`)에는 실제 이름이 그대로 적히므로 `showcase.json`이 아니라 작업 폴더의 `.work/private.json`에 둡니다. `showcase.json`에 적어도 도구가 다음에 읽을 때 그쪽으로 옮깁니다. 그래서 쇼케이스 폴더를 다른 사람에게 넘기거나 저장소에 올려도 이 값들은 따라가지 않습니다. 넘겨받은 사람은 주소 없이도 엮기·문구 수정·점검을 할 수 있고, 다시 찍을 때만 주소를 적습니다.
+
 > 로그인이 필요한 제품은 테스트 계정으로 촬영하세요. 계정 정보는 데모 작업 디렉터리의 `.env`에만 저장하고 대화창에 입력하지 마세요. SSO나 2단계 인증을 쓴다면 `productshow_session`으로 연 창에서 직접 로그인합니다. 저장·삭제·승인처럼 실제 데이터를 바꾸는 작업은 촬영에서 제외하세요.
 
 ## 에디터
@@ -255,10 +259,11 @@ node engine/embed.mjs .work/lesson --site=../my-site/public --page=index.html --
 | 미리보기가 열리지 않습니다. | 기본 포트 `4310`이 사용 중이면 다른 포트가 배정됩니다. 터미널에 표시된 주소를 여세요. 실습이 끝나면 해당 터미널에서 `Ctrl+C`를 눌러 종료합니다. |
 
 <details>
-<summary>MCP 도구 15개와 역할</summary>
+<summary>MCP 도구 16개와 역할</summary>
 
 | 단계 | 도구 | 결과 |
 | --- | --- | --- |
+| 한 번에 | `productshow_auto` | 주소와 계정만으로 장면 고르기·문구·촬영·검토·점검까지 마친 완성본과 남은 문제 목록 |
 | 준비 | `productshow_playbook` · `productshow_reference` · `productshow_doctor` | 제작 절차, 설정 형식, 실행 환경 확인 |
 | 탐색 | `productshow_init` · `productshow_session` · `productshow_explore` · `productshow_scenes` | 작업 폴더, 로그인 세션, 메뉴와 화면별 요소, 데모에 넣을 장면과 이야기 |
 | 제작 | `productshow_draft` · `productshow_capture` · `productshow_theme` · `productshow_build` | 문구만 채우면 되는 초안, 화면·영상과 요소 위치, 색상, 재생 파일 |
