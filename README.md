@@ -272,4 +272,8 @@ node engine/embed.mjs .work/lesson --site=../my-site/public --page=index.html --
 
 </details>
 
+## 라이선스
+
+이 저장소는 볼 수 있게 공개돼 있지만 오픈소스가 아닙니다. 모든 권리는 저작권자에게 있으며, 허락 없이 복사·수정·배포·상업 이용을 할 수 없습니다. 자세한 조건은 [LICENSE](LICENSE)에 있습니다.
+
 [Codex 설정](codex/README.md) · [촬영 대상 찾기](docs/selectors.md) · [쇼케이스 설정](skills/productshow/reference.md) · [개발 참여](CONTRIBUTING.md)
