@@ -4,7 +4,7 @@
 
 ## Claude 가 하는 일
 
-자동 만들기(`productshow_auto`, `engine/auto.mjs`)는 도구가 제품을 직접 눌러 보고 찍은 사진을 Claude 에게 보여 주고 네 가지를 묻는다.
+자동 만들기(`noolor_auto`, `engine/auto.mjs`)는 도구가 제품을 직접 눌러 보고 찍은 사진을 Claude 에게 보여 주고 네 가지를 묻는다.
 
 | 판단 | 하는 일 | 함수 |
 |---|---|---|

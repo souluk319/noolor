@@ -25,7 +25,7 @@ function run(command, args, cwd, label) {
 async function installModules() {
   if (existsSync(cli)) return;
   // 다른 세션의 node_modules를 npm ci가 지우지 않도록 별도 위치에서 설치 후 한 번에 공개한다.
-  const stage = await mkdtemp(join(root, '.productshow-install-'));
+  const stage = await mkdtemp(join(root, '.noolor-install-'));
   try {
     for (const file of ['package.json', 'package-lock.json']) {
       await copyFile(join(root, file), join(stage, file));
@@ -49,7 +49,7 @@ async function installModules() {
 let pending;
 export function prepareRuntime() {
   if (Number(process.versions.node.split('.')[0]) < 20) {
-    throw new Error('ProductShow의 Playwright에는 Node.js 20 이상이 필요합니다.');
+    throw new Error('Noolor의 Playwright에는 Node.js 20 이상이 필요합니다.');
   }
   // Playwright는 이미 설치한 브라우저를 재사용하고 프로세스 간 다운로드 잠금을 관리한다.
   pending ??= installModules()

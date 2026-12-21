@@ -33,11 +33,11 @@ Noolor는 **제품 주소와 테스트 계정을 받아, 방문자가 웹사이�
 | 5. 점검 | 여섯 가지 브라우저 환경에서 모든 단계를 열어, 말풍선이 가리거나 넘치지 않는지, **다음** 버튼이 눌리는지, 민감 정보가 보이지 않는지 봅니다. | 점검 보고서 |
 | 6. 고치기·넣기 | 에디터에서 문구와 핀을 고치고, 사이트의 원하는 자리에 넣습니다. | 사이트에 들어간 재생기와 데모 파일 |
 
-`/productshow`는 이 순서를 한 번에 돌리고(`productshow_auto`), 장면을 직접 정하고 싶을 때는 단계마다 확인받으며 진행합니다. 모든 결과는 데모마다 만드는 **작업 폴더**에 남습니다. 사이트로 나가는 것은 재생기와 데모 파일뿐이고, 계정(`.env`), 제품 주소와 이름을 바꾸는 규칙(`.work/private.json`), 촬영 기록(`.work/`)은 작업 폴더에 남습니다.
+`/noolor`는 이 순서를 한 번에 돌리고(`noolor_auto`), 장면을 직접 정하고 싶을 때는 단계마다 확인받으며 진행합니다. 모든 결과는 데모마다 만드는 **작업 폴더**에 남습니다. 사이트로 나가는 것은 재생기와 데모 파일뿐이고, 계정(`.env`), 제품 주소와 이름을 바꾸는 규칙(`.work/private.json`), 촬영 기록(`.work/`)은 작업 폴더에 남습니다.
 
 ## 설치
 
-[Claude Code](#claude-code)와 [Codex](#codex) 중 사용하는 도구에 맞춰 플러그인을 설치하세요. Noolor 스킬과 MCP 서버가 함께 등록됩니다. 명령과 도구 이름은 아직 예전 이름인 `productshow`(`/productshow`, `productshow_*`)를 씁니다.
+[Claude Code](#claude-code)와 [Codex](#codex) 중 사용하는 도구에 맞춰 플러그인을 설치하세요. Noolor 스킬과 MCP 서버가 함께 등록됩니다.
 
 [Node.js](https://nodejs.org/) 20 이상과 npm, Git이 필요합니다. 화면 전환을 영상으로 녹화하려면 [FFmpeg](https://ffmpeg.org/download.html)도 설치하세요.
 
@@ -45,7 +45,7 @@ Noolor는 **제품 주소와 테스트 계정을 받아, 방문자가 웹사이�
 
 ```sh
 claude plugin marketplace add souluk319/noolor
-claude plugin install productshow@cywell-tools
+claude plugin install noolor@noolor
 ```
 
 촬영과 검수에 필요한 브라우저는 처음 한 번만 설치하면 됩니다.
@@ -54,18 +54,18 @@ claude plugin install productshow@cywell-tools
 npx --yes playwright@1.66.0 install chromium firefox webkit
 ```
 
-Claude Code를 다시 열고 `/productshow`를 입력하세요. 명령 목록에 `/productshow:productshow`가 보이면 해당 항목을 선택합니다.
+Claude Code를 다시 열고 `/noolor`를 입력하세요. 명령 목록에 `/noolor:noolor`가 보이면 해당 항목을 선택합니다.
 
 ### Codex
 
 ```sh
 codex plugin marketplace add souluk319/noolor
-codex plugin add productshow@cywell-tools
+codex plugin add noolor@noolor
 ```
 
-Codex를 다시 열고 새 대화에서 `productshow_doctor`를 실행하세요. 처음 실행할 때 Playwright와 브라우저 세 종류를 내려받아 설치하므로 시간이 걸릴 수 있습니다.
+Codex를 다시 열고 새 대화에서 `noolor_doctor`를 실행하세요. 처음 실행할 때 Playwright와 브라우저 세 종류를 내려받아 설치하므로 시간이 걸릴 수 있습니다.
 
-`$productshow`를 입력하면 스킬을 선택할 수 있습니다. 목록에 `productshow:productshow`로 표시되면 해당 항목을 선택하세요.
+`$noolor`를 입력하면 스킬을 선택할 수 있습니다. 목록에 `noolor:noolor`로 표시되면 해당 항목을 선택하세요.
 
 <details>
 <summary>Codex에서 소스 코드를 직접 사용하거나 한 프로젝트에만 설치하기</summary>
@@ -80,7 +80,7 @@ npx playwright install chromium firefox webkit
 node codex/install.mjs --project="../my-site"
 ```
 
-`../my-site`를 실제 프로젝트 경로로 바꾸세요. 설치 스크립트가 해당 프로젝트의 `.agents/skills/productshow/`에 스킬을 복사하고 `.codex/config.toml`에 서버를 등록합니다. Codex에서 프로젝트를 신뢰해야 설정이 적용됩니다.
+`../my-site`를 실제 프로젝트 경로로 바꾸세요. 설치 스크립트가 해당 프로젝트의 `.agents/skills/noolor/`에 스킬을 복사하고 `.codex/config.toml`에 서버를 등록합니다. Codex에서 프로젝트를 신뢰해야 설정이 적용됩니다.
 
 모든 프로젝트에서 사용하려면 마지막 줄을 `node codex/install.mjs --user`로 바꾸세요. 이 방식은 저장소에서 서버를 실행하므로 저장소를 옮기면 설정의 서버 경로도 바꿔야 합니다. [기존 설치에서 전환하는 방법](codex/README.md)
 
@@ -89,12 +89,12 @@ node codex/install.mjs --project="../my-site"
 <details>
 <summary>다른 MCP 클라이언트에 등록하기</summary>
 
-위의 소스 코드 설치 절차에서 `npx playwright install chromium firefox webkit`까지만 실행합니다. 클라이언트 설정의 `mcpServers`에 아래 `productshow` 항목을 추가하세요. `args`에는 내려받은 `mcp/server.mjs`의 절대 경로를 입력합니다.
+위의 소스 코드 설치 절차에서 `npx playwright install chromium firefox webkit`까지만 실행합니다. 클라이언트 설정의 `mcpServers`에 아래 `noolor` 항목을 추가하세요. `args`에는 내려받은 `mcp/server.mjs`의 절대 경로를 입력합니다.
 
 ```json
 {
   "mcpServers": {
-    "productshow": {
+    "noolor": {
       "command": "node",
       "args": ["C:/tools/noolor/mcp/server.mjs"]
     }
@@ -102,7 +102,7 @@ node codex/install.mjs --project="../my-site"
 }
 ```
 
-스킬을 지원하는 클라이언트라면 [skills/productshow](skills/productshow)를 스킬 디렉터리에 복사합니다. 스킬을 지원하지 않으면 작업을 시작할 때 `productshow_playbook`과 `productshow_reference`를 호출해 제작 절차와 설정 형식을 확인하세요.
+스킬을 지원하는 클라이언트라면 [skills/noolor](skills/noolor)를 스킬 디렉터리에 복사합니다. 스킬을 지원하지 않으면 작업을 시작할 때 `noolor_playbook`과 `noolor_reference`를 호출해 제작 절차와 설정 형식을 확인하세요.
 
 </details>
 
@@ -110,23 +110,32 @@ node codex/install.mjs --project="../my-site"
 
 | 환경 | 터미널 명령 | 정상일 때 표시되는 내용 |
 | --- | --- | --- |
-| Claude Code 플러그인 | `claude plugin list` | `productshow@cywell-tools` 옆에 `enabled` |
-| Claude Code MCP 서버 | `claude mcp list` | `plugin:productshow:productshow` 옆에 `Connected` |
-| Codex 플러그인 | `codex plugin list` | `productshow@cywell-tools` 옆에 `installed, enabled` |
-| Codex MCP 서버 | `codex mcp list` | `productshow` 옆에 `enabled` |
+| Claude Code 플러그인 | `claude plugin list` | `noolor@noolor` 옆에 `enabled` |
+| Claude Code MCP 서버 | `claude mcp list` | `plugin:noolor:noolor` 옆에 `Connected` |
+| Codex 플러그인 | `codex plugin list` | `noolor@noolor` 옆에 `installed, enabled` |
+| Codex MCP 서버 | `codex mcp list` | `noolor` 옆에 `enabled` |
 
-등록을 확인한 뒤 새 대화에서 `productshow_doctor`를 실행합니다. Node.js, Playwright, 브라우저 세 종류와 FFmpeg의 설치 상태가 나옵니다. Chromium은 화면 촬영에 쓰고, Firefox와 WebKit으로는 같은 데모가 다른 브라우저에서도 제대로 보이는지 확인합니다.
+등록을 확인한 뒤 새 대화에서 `noolor_doctor`를 실행합니다. Node.js, Playwright, 브라우저 세 종류와 FFmpeg의 설치 상태가 나옵니다. Chromium은 화면 촬영에 쓰고, Firefox와 WebKit으로는 같은 데모가 다른 브라우저에서도 제대로 보이는지 확인합니다.
 
 ### 업데이트
 
 새 판이 나오면 마켓플레이스 목록을 새로 받은 뒤 플러그인을 업데이트하고, Claude Code나 Codex를 다시 여세요.
 
 ```sh
-claude plugin marketplace update cywell-tools
-claude plugin update productshow@cywell-tools
+claude plugin marketplace update noolor
+claude plugin update noolor@noolor
 ```
 
-Codex는 `codex plugin marketplace upgrade cywell-tools`로 목록을 새로 받은 뒤 다시 열면 됩니다. `claude plugin list`에서 버전을 확인할 수 있습니다. 소스 코드를 직접 쓰는 경우에는 저장소에서 `git pull`과 `npm ci`를 실행합니다.
+Codex는 `codex plugin marketplace upgrade noolor`로 목록을 새로 받은 뒤 다시 열면 됩니다. `claude plugin list`에서 버전을 확인할 수 있습니다. 소스 코드를 직접 쓰는 경우에는 저장소에서 `git pull`과 `npm ci`를 실행합니다.
+
+0.2.0 이하를 `productshow@cywell-tools`로 설치했다면 이름이 바뀌어 업데이트로는 넘어오지 않습니다. 예전 것을 지우고 새로 설치하세요.
+
+```bash
+claude plugin uninstall productshow@cywell-tools
+claude plugin marketplace remove cywell-tools
+claude plugin marketplace add souluk319/noolor
+claude plugin install noolor@noolor
+```
 
 바로 시작하려면 [내 제품으로 만들기](#내-제품으로-만들기)로 이동하세요. 아래 예제로 에디터를 먼저 사용해 봐도 좋습니다.
 
@@ -167,10 +176,10 @@ node engine/serve.mjs .work/lesson
 주소와 테스트 계정만 있으면 됩니다. 무엇을 어떤 순서로 보여 줄지는 Noolor가 정합니다.
 
 ```text
-/productshow https://demo.example.com
+/noolor https://demo.example.com
 ```
 
-Noolor가 제품을 둘러보고, 사는 사람이 관심을 가질 화면과 이야기를 골라 문구를 쓰고, 찍고, 스스로 사진을 검토해 다시 찍고, 시험용 이름은 예시 이름으로 바꾸고, 여섯 가지 브라우저 환경에서 점검까지 마칩니다(`productshow_auto`, 15~25분). 저장·삭제·승인처럼 데이터를 바꾸는 버튼은 누르지 않습니다. 끝나면 미리보기 주소를 받아 완성본을 보고, 고칠 곳만 말하거나 에디터에서 고칩니다. 끝까지 해결하지 못한 것이 있으면 그 목록을 함께 받습니다.
+Noolor가 제품을 둘러보고, 사는 사람이 관심을 가질 화면과 이야기를 골라 문구를 쓰고, 찍고, 스스로 사진을 검토해 다시 찍고, 시험용 이름은 예시 이름으로 바꾸고, 여섯 가지 브라우저 환경에서 점검까지 마칩니다(`noolor_auto`, 15~25분). 저장·삭제·승인처럼 데이터를 바꾸는 버튼은 누르지 않습니다. 끝나면 미리보기 주소를 받아 완성본을 보고, 고칠 곳만 말하거나 에디터에서 고칩니다. 끝까지 해결하지 못한 것이 있으면 그 목록을 함께 받습니다.
 
 중심 화면 고르기, 문구 쓰기, 사진 검토 같은 판단은 Claude가 합니다. 이 컴퓨터에 Claude Code가 설치돼 있으면 `claude` 명령으로 묻고, 저장소 폴더의 `.env` 에 `ANTHROPIC_API_KEY=...` 한 줄을 두거나(git 이 무시해 올라가지 않습니다) 서버에서 같은 이름의 환경 변수를 두면 Messages API로 묻습니다. 키가 있어도 `claude` 명령을 쓰려면 `NOOLOR_AI=claude` 로 둡니다. API로 물으면 쓴 토큰과 대략의 비용이 작업 폴더의 `auto.json` 에 `ai` 로 남습니다. 키를 쇼케이스 폴더나 커밋하는 파일에 두지 마세요. 왜 키가 필요한지, 어떻게 고르는지, 비용은 [docs/ai.md](docs/ai.md)에 있습니다.
 
@@ -179,7 +188,7 @@ Noolor가 제품을 둘러보고, 사는 사람이 관심을 가질 화면과 �
 **Claude Code**
 
 ```text
-/productshow https://demo.example.com
+/noolor https://demo.example.com
 보안 담당자가 패키지 다운로드가 막힌 이유를 확인하는 과정을 보여 줘.
 방화벽에서 시작해서 차단 정책을 확인하는 장면까지 담고 싶어.
 ```
@@ -187,7 +196,7 @@ Noolor가 제품을 둘러보고, 사는 사람이 관심을 가질 화면과 �
 **Codex**
 
 ```text
-$productshow https://demo.example.com
+$noolor https://demo.example.com
 운영자가 대시보드에서 위험 노드를 발견한 뒤
 토폴로지에서 어느 그룹에 속한 노드인지 찾는 데모를 만들어 줘.
 ```
@@ -196,13 +205,13 @@ $productshow https://demo.example.com
 
 구성안을 확정하면 Noolor가 화면과 전환 장면을 촬영하고 클릭할 곳에 핀과 말풍선을 붙입니다. 브라우저별 검사가 끝나면 미리보기에서 데모를 직접 실행해 보세요. 설명이 필요한 부분은 에디터에서 고칠 수 있습니다.
 
-[스킬 사용 예시 GIF](docs/readme/skill.gif)는 구성안을 검토하는 대화를 짧게 재구성한 그림입니다. 세부 절차는 [제작 가이드](skills/productshow/playbook.md)에 나와 있습니다.
+[스킬 사용 예시 GIF](docs/readme/skill.gif)는 구성안을 검토하는 대화를 짧게 재구성한 그림입니다. 세부 절차는 [제작 가이드](skills/noolor/playbook.md)에 나와 있습니다.
 
-**모바일 화면으로 만들기.** 제품의 모바일 화면을 보여 주려면 `/productshow` 에 "모바일 화면으로 만들어 줘"라고 함께 말합니다. 직접 만들 때는 `node engine/init.mjs`에 `--device="Pixel 7"`을 붙입니다. 이미 만든 폴더라면 `showcase.json`의 `browser`에 `"device": "Pixel 7"`을 적고 둘러보기부터 다시 합니다. 그러면 둘러보기·로그인·촬영을 모두 그 휴대폰처럼 화면 폭 390×844, 터치, 모바일 브라우저로 합니다. 완성된 세로 화면은 페이지 가운데에 휴대폰 폭으로 놓이고, 제목과 조작 줄까지 화면 높이 안에 들어옵니다. PC 화면과 모바일 화면을 둘 다 보여 주려면 작업 폴더를 따로 만듭니다. 자세한 설정은 [쇼케이스 설정](skills/productshow/reference.md)에 있습니다.
+**모바일 화면으로 만들기.** 제품의 모바일 화면을 보여 주려면 `/noolor` 에 "모바일 화면으로 만들어 줘"라고 함께 말합니다. 직접 만들 때는 `node engine/init.mjs`에 `--device="Pixel 7"`을 붙입니다. 이미 만든 폴더라면 `showcase.json`의 `browser`에 `"device": "Pixel 7"`을 적고 둘러보기부터 다시 합니다. 그러면 둘러보기·로그인·촬영을 모두 그 휴대폰처럼 화면 폭 390×844, 터치, 모바일 브라우저로 합니다. 완성된 세로 화면은 페이지 가운데에 휴대폰 폭으로 놓이고, 제목과 조작 줄까지 화면 높이 안에 들어옵니다. PC 화면과 모바일 화면을 둘 다 보여 주려면 작업 폴더를 따로 만듭니다. 자세한 설정은 [쇼케이스 설정](skills/noolor/reference.md)에 있습니다.
 
 **폴더를 넘겨도 나가지 않는 설정.** 제품 주소, 시험용 이름을 바꾸는 규칙(`mask`), 금지어(`sensitive`)에는 실제 이름이 그대로 적히므로 `showcase.json`이 아니라 작업 폴더의 `.work/private.json`에 둡니다. `showcase.json`에 적어도 도구가 다음에 읽을 때 그쪽으로 옮깁니다. 그래서 쇼케이스 폴더를 다른 사람에게 넘기거나 저장소에 올려도 이 값들은 따라가지 않습니다. 넘겨받은 사람은 주소 없이도 엮기·문구 수정·점검을 할 수 있고, 다시 찍을 때만 주소를 적습니다.
 
-> 로그인이 필요한 제품은 테스트 계정으로 촬영하세요. 계정 정보는 데모 작업 디렉터리의 `.env`에만 저장하고 대화창에 입력하지 마세요. SSO나 2단계 인증을 쓴다면 `productshow_session`으로 연 창에서 직접 로그인합니다. 저장·삭제·승인처럼 실제 데이터를 바꾸는 작업은 촬영에서 제외하세요.
+> 로그인이 필요한 제품은 테스트 계정으로 촬영하세요. 계정 정보는 데모 작업 디렉터리의 `.env`에만 저장하고 대화창에 입력하지 마세요. SSO나 2단계 인증을 쓴다면 `noolor_session`으로 연 창에서 직접 로그인합니다. 저장·삭제·승인처럼 실제 데이터를 바꾸는 작업은 촬영에서 제외하세요.
 
 ## 에디터
 
@@ -239,12 +248,12 @@ node engine/check.mjs .work/lesson
 | 명령 | 검사 내용 |
 | --- | --- |
 | `check.mjs` | 브라우저와 화면 크기를 바꿔 가며 이미지가 빠졌는지, 말풍선이 설명 대상을 가리거나 화면 밖으로 나가는지 확인합니다. `--timeline`을 붙이면 진행 표시줄의 각 단계도 클릭합니다. 아래의 모바일 **다음** 버튼 검사도 함께 합니다. |
-| `pinscan.mjs` | 핀 밑 살피기. 단계마다 핀이 놓인 자리의 그림을 읽어 핀이 글자나 아이콘 위에 얹혔는지 봅니다. `check.mjs`는 핀이 가리키는 요소의 글자만 보지만, 이 검사는 그 옆의 다른 글자까지 잡습니다. `--fix`를 붙이면 걸린 핀을 요소 바깥 빈자리로 옮기고 다시 엮습니다(누를 곳 단계와 직접 옮긴 핀은 그대로 둡니다). 대화에서는 `productshow_check`에 `pins: true`를 지정합니다. |
+| `pinscan.mjs` | 핀 밑 살피기. 단계마다 핀이 놓인 자리의 그림을 읽어 핀이 글자나 아이콘 위에 얹혔는지 봅니다. `check.mjs`는 핀이 가리키는 요소의 글자만 보지만, 이 검사는 그 옆의 다른 글자까지 잡습니다. `--fix`를 붙이면 걸린 핀을 요소 바깥 빈자리로 옮기고 다시 엮습니다(누를 곳 단계와 직접 옮긴 핀은 그대로 둡니다). 대화에서는 `noolor_check`에 `pins: true`를 지정합니다. |
 | `check-next.mjs` | 모바일 **다음** 버튼 검사만 따로 합니다. Pixel 7과 iPhone 14의 화면과 터치 동작을 모사한 브라우저에서 **다음**을 누를 때마다 장면이 바뀌는지 확인합니다. 데모가 미끄러져 들어오는 페이지에서는 움직임이 끝난 뒤 누르고, 계속 움직이면 ‘움직임이 멈추지 않음’으로 알려 줍니다. |
 
 `check.mjs`는 Chromium의 데스크톱·태블릿·휴대폰, Firefox의 데스크톱, WebKit의 데스크톱·iPhone 환경에서 실행됩니다. 빠른 점검(`--quick`)은 모바일 **다음** 버튼 검사를 건너뛰고, 보고서에 건너뛰었다고 적습니다.
 
-보고서에 문제가 0건으로 나와도 **확인하지 않은 것** 항목을 읽어 보세요. 정지 화면 속 글자는 `productshow_check`에 `ocr: true`를 지정해 추가로 검사할 수 있습니다. 동영상 중간에 잠깐 노출되는 계정 정보, 회사명, 내부 주소는 직접 확인해야 합니다.
+보고서에 문제가 0건으로 나와도 **확인하지 않은 것** 항목을 읽어 보세요. 정지 화면 속 글자는 `noolor_check`에 `ocr: true`를 지정해 추가로 검사할 수 있습니다. 동영상 중간에 잠깐 노출되는 계정 정보, 회사명, 내부 주소는 직접 확인해야 합니다.
 
 ## 사이트에 넣기
 
@@ -261,20 +270,20 @@ node engine/check.mjs .work/lesson
 `../my-site/public/index.html`에서 데모를 표시할 위치에 다음 주석을 한 번 넣습니다.
 
 ```html
-<!-- productshow -->
+<!-- noolor -->
 ```
 
 저장소에서 아래 명령을 실행하면 주석이 있던 자리에 데모가 들어갑니다. `--page`에는 `--site`를 기준으로 한 상대 경로를 씁니다.
 
 ```sh
-node engine/embed.mjs .work/lesson --site=../my-site/public --page=index.html --marker="<!-- productshow -->" --all
+node engine/embed.mjs .work/lesson --site=../my-site/public --page=index.html --marker="<!-- noolor -->" --all
 ```
 
 배송 지연 데모만 넣으려면 `--all`을 `--flow=delay`로 바꾸세요. 사이트의 스타일과 충돌하면 `--mode=iframe`을 추가합니다. React나 Vue에서는 `--page`와 `--marker`를 빼고 실행한 뒤 출력된 코드를 해당 페이지에 적용합니다.
 
 </details>
 
-`productshow_embed`는 재생기와 선택한 주제에 필요한 파일만 사이트의 공개 디렉터리에 복사합니다. `.env`, 로그인 정보, `showcase.json`, 촬영 기록은 작업 디렉터리에 남습니다. 배포 전에는 데스크톱과 휴대폰에서 실제 페이지를 열고 데모가 끝까지 재생되는지 확인하세요.
+`noolor_embed`는 재생기와 선택한 주제에 필요한 파일만 사이트의 공개 디렉터리에 복사합니다. `.env`, 로그인 정보, `showcase.json`, 촬영 기록은 작업 디렉터리에 남습니다. 배포 전에는 데스크톱과 휴대폰에서 실제 페이지를 열고 데모가 끝까지 재생되는지 확인하세요.
 
 ## 문제 해결
 
@@ -282,7 +291,7 @@ node engine/embed.mjs .work/lesson --site=../my-site/public --page=index.html --
 | --- | --- |
 | Claude Code에서 플러그인은 켜져 있는데 MCP 상태가 `Not checked`로 나옵니다. | 작업할 프로젝트에서 Claude Code를 열고 폴더 신뢰 설정을 확인한 뒤 `claude mcp list`를 다시 실행하세요. |
 | Codex에서 스킬은 보이는데 MCP 도구를 쓸 수 없습니다. | `codex mcp list`에서 서버의 실행 경로를 확인하세요. 예전 저장소 경로가 남아 있다면 [기존 설치 설정](codex/README.md)을 확인한 뒤 Codex를 다시 여세요. |
-| 데모에 정지 화면만 나옵니다. | `productshow_doctor`로 FFmpeg 설치 여부를 확인하세요. FFmpeg를 설치한 뒤 화면 전환 구간을 다시 촬영합니다. |
+| 데모에 정지 화면만 나옵니다. | `noolor_doctor`로 FFmpeg 설치 여부를 확인하세요. FFmpeg를 설치한 뒤 화면 전환 구간을 다시 촬영합니다. |
 | 미리보기가 열리지 않습니다. | 기본 포트 `4310`이 사용 중이면 다른 포트가 배정됩니다. 터미널에 표시된 주소를 여세요. 실습이 끝나면 해당 터미널에서 `Ctrl+C`를 눌러 종료합니다. |
 
 <details>
@@ -290,12 +299,12 @@ node engine/embed.mjs .work/lesson --site=../my-site/public --page=index.html --
 
 | 단계 | 도구 | 결과 |
 | --- | --- | --- |
-| 한 번에 | `productshow_auto` | 주소와 계정만으로 장면 고르기·문구·촬영·검토·점검까지 마친 완성본과 남은 문제 목록 |
-| 준비 | `productshow_playbook` · `productshow_reference` · `productshow_doctor` | 제작 절차, 설정 형식, 실행 환경 확인 |
-| 탐색 | `productshow_init` · `productshow_session` · `productshow_explore` · `productshow_scenes` | 작업 폴더, 로그인 세션, 메뉴와 화면별 요소, 데모에 넣을 장면과 이야기 |
-| 제작 | `productshow_draft` · `productshow_capture` · `productshow_theme` · `productshow_build` | 문구만 채우면 되는 초안, 화면·영상과 요소 위치, 색상, 재생 파일 |
-| 검수 | `productshow_check` · `productshow_shots` | 자동 검사 보고서와 단계별 확인 이미지 |
-| 편집·배치 | `productshow_editor` · `productshow_embed` | 미리보기와 에디터 주소, 사이트에 들어갈 파일과 코드 |
+| 한 번에 | `noolor_auto` | 주소와 계정만으로 장면 고르기·문구·촬영·검토·점검까지 마친 완성본과 남은 문제 목록 |
+| 준비 | `noolor_playbook` · `noolor_reference` · `noolor_doctor` | 제작 절차, 설정 형식, 실행 환경 확인 |
+| 탐색 | `noolor_init` · `noolor_session` · `noolor_explore` · `noolor_scenes` | 작업 폴더, 로그인 세션, 메뉴와 화면별 요소, 데모에 넣을 장면과 이야기 |
+| 제작 | `noolor_draft` · `noolor_capture` · `noolor_theme` · `noolor_build` | 문구만 채우면 되는 초안, 화면·영상과 요소 위치, 색상, 재생 파일 |
+| 검수 | `noolor_check` · `noolor_shots` | 자동 검사 보고서와 단계별 확인 이미지 |
+| 편집·배치 | `noolor_editor` · `noolor_embed` | 미리보기와 에디터 주소, 사이트에 들어갈 파일과 코드 |
 
 </details>
 
@@ -303,4 +312,4 @@ node engine/embed.mjs .work/lesson --site=../my-site/public --page=index.html --
 
 이 저장소는 볼 수 있게 공개돼 있지만 오픈소스가 아닙니다. 모든 권리는 저작권자에게 있으며, 허락 없이 복사·수정·배포·상업 이용을 할 수 없습니다. 자세한 조건은 [LICENSE](LICENSE)에 있습니다.
 
-[Codex 설정](codex/README.md) · [촬영 대상 찾기](docs/selectors.md) · [쇼케이스 설정](skills/productshow/reference.md) · [개발 참여](CONTRIBUTING.md)
+[Codex 설정](codex/README.md) · [촬영 대상 찾기](docs/selectors.md) · [쇼케이스 설정](skills/noolor/reference.md) · [개발 참여](CONTRIBUTING.md)
