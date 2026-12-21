@@ -7,7 +7,7 @@ import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { forbidRe, hasFfmpeg, keepBlocked, loadShowcase, loc as locOf, login, makeReady, openBrowser, q, retime, say } from './lib.mjs';
 import { scanNames } from './name-scan.mjs';
-import { installLoadingLog, keepFrames } from './clip-loading.mjs';
+import { inOrder, installLoadingLog, keepFrames } from './clip-loading.mjs';
 import { cursorInit, cursorOff, cursorOn } from './clip-cursor.mjs';
 
 const [dirArg, ...only] = process.argv.slice(2);
@@ -211,6 +211,7 @@ const clip = async (st) => {
   const spans = await loadLog.stop();
   if (showCursor) await cursorOff(page);
   if (err) throw err;
+  const late = inOrder(frames);
   if (frames.length < 3) { say('clip', st.name, `SKIPPED (프레임 ${frames.length}개: 화면이 거의 바뀌지 않음)`); meta.notes[`clip:${st.name}`] = '화면 변화가 없어 영상을 만들지 않음'; return; }
   // 로딩 화면 빼기: 첫 프레임(누르기 전)과 마지막 프레임(다 뜬 뒤)은 남는다
   let loadingCut = 0;
@@ -236,7 +237,7 @@ const clip = async (st) => {
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', 'list.txt',
     '-vf', `fps=30,scale=${VW}:${VH}:flags=lanczos,format=yuv420p`, '-c:v', 'libx264', '-crf', '18', '-preset', 'slow',
     '-g', '15', '-movflags', '+faststart', '-an', join(out, `${st.name}.mp4`)], { cwd: fdir });
-  meta.clips[st.name] = { frames: frames.length, seconds: q(total), trimmedSeconds: q(trimmed), loadingFrames: loadingCut };
+  meta.clips[st.name] = { frames: frames.length, seconds: q(total), trimmedSeconds: q(trimmed), loadingFrames: loadingCut, ...(late ? { lateFrames: late } : {}) };
   say('clip', st.name, frames.length, 'frames', total.toFixed(1) + 's', `(멈춘 구간 ${trimmed.toFixed(1)}s 제거${loadingCut ? `, 로딩 화면 ${loadingCut}장 뺌` : ''}${total < raw.reduce((a, b) => a + b, 0) - 0.05 ? ', 기다린 구간 빨리 감음' : ''})`);
 };
 

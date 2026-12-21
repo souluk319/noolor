@@ -66,6 +66,14 @@ export const installLoadingLog = async (page, cfg = {}) => {
   };
 };
 
+// 화면 프레임은 도착하는 순서가 찍힌 순서와 다를 때가 있다(페이지가 바뀌는 순간 옛 화면 프레임이 늦게 온다).
+// 도착한 순서대로 이으면 옛 화면이 영상 끝에 붙으므로, 찍힌 시각(ts) 순으로 늘어놓는다. 늦게 온 프레임 수를 돌려준다
+export const inOrder = (frames) => {
+  const late = frames.filter((f, i) => i && f.ts < Math.max(...frames.slice(0, i).map((g) => g.ts))).length;
+  frames.sort((a, b) => a.ts - b.ts);
+  return late;
+};
+
 // 남길 프레임 번호: 로딩 구간 안에 찍힌 프레임을 뺀다. 첫·마지막 프레임은 항상 남긴다
 export const keepFrames = (frames, spans) => {
   const keep = [];

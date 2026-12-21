@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { ROOT } from './lib.mjs';
 import { startServer } from './serve.mjs';
-import { installLoadingLog, keepFrames } from './clip-loading.mjs';
+import { inOrder, installLoadingLog, keepFrames } from './clip-loading.mjs';
 
 // 견본 제품은 로그인하지 않으면 /login.html 로 넘긴다. 넘어가기 직전의 화면이 재는 데 섞이지 않게 로그인한 상태로 연다
 const openSample = async (browser) => {
@@ -19,6 +19,16 @@ test('로딩 구간 안의 프레임만 빼고 첫·마지막 프레임은 남�
   assert.deepEqual(keepFrames(frames, [[0.15, 0.45]]), [0, 1, 5, 6]);
   assert.deepEqual(keepFrames(frames, [[0, 1]]), [0, 6], '전부 로딩이어도 처음과 끝은 남는다');
   assert.deepEqual(keepFrames(frames, []), [0, 1, 2, 3, 4, 5, 6]);
+});
+
+test('늦게 도착한 옛 화면 프레임이 영상 끝에 붙지 않는다', () => {
+  // 도착 순서: 옛 화면 0.0·0.1 → 새 화면 0.3 → 늦게 온 옛 화면 0.2 (실제로 찍기에서 일어난 순서)
+  const frames = [{ ts: 0, page: 'old' }, { ts: 0.1, page: 'old' }, { ts: 0.3, page: 'new' }, { ts: 0.2, page: 'old' }];
+  assert.equal(frames.at(-1).page, 'old', '고치기 전처럼 도착 순서로 이으면 옛 화면으로 끝난다');
+  assert.equal(inOrder(frames), 1);
+  assert.deepEqual(frames.map((f) => f.ts), [0, 0.1, 0.2, 0.3]);
+  assert.equal(frames[keepFrames(frames, [[0.15, 0.25]]).at(-1)].page, 'new', '마지막으로 남는 프레임은 새 화면');
+  assert.equal(inOrder([{ ts: 0 }, { ts: 0.1 }]), 0);
 });
 
 test('페이지의 "불러오는 중" 구간을 재고, 페이지가 바뀌어도 이어서 잰다', async (t) => {
