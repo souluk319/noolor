@@ -296,6 +296,26 @@ if (full) {
   const m = r.stdout.match(/(?:#|ℹ) pass (\d+)[\s\S]*?(?:#|ℹ) fail (\d+)/);
   ok('모바일 화면 찍기: 처음부터 끝까지', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
 }
+// MCP 도구만으로 제품의 모바일 화면 쇼케이스를 만든다: init 에 device 를 주면 둘러보기부터 점검까지 휴대폰으로 한다(--full 에서만)
+if (full) {
+  const mdir = join(ROOT, '.work', 'selftest-mobile', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')); autoDirs.push(mdir);
+  const made = await tool('init', { dir: mdir, url: app.url, name: 'Parcel Desk', environment: 'demo', userEnv: 'PD_ID', passEnv: 'PD_PASS', audience: '배송 운영 담당자', device: 'Pixel 7' });
+  writeFileSync(join(mdir, '.env'), 'PD_ID=demo\nPD_PASS=demo-only\n');
+  const mc = JSON.parse(readFileSync(join(mdir, 'showcase.json'), 'utf8'));
+  Object.assign(mc, { mask: [['김민수', 'g', '데모 사용자']] }); mc.login.done = 'nav';
+  writeFileSync(join(mdir, 'showcase.json'), JSON.stringify(mc, null, 2));
+  await tool('explore', { dir: mdir }); await tool('scenes', { dir: mdir }); await tool('draft', { dir: mdir });
+  const pf = join(mdir, 'plan.json'), plan = existsSync(pf) ? JSON.parse(readFileSync(pf, 'utf8')) : null;
+  if (plan) {
+    Object.assign(plan.flows[0], { title: '늦는 배송을 먼저 압니다', subtitle: '늦는 주문을 찾아 직접 눌러보세요.', tab: '배송 지연' });
+    for (const c of plan.flows[0].chapters) { c.why = '어느 주문이 왜 늦는지 압니다.'; c.closing = '늦는 이유를 찾았습니다'; for (const st of c.steps) { if (!st.say) st.say = '먼저 늦는 주문을 살펴봅니다.'; for (const v of st.see || []) v.say = '무엇이 달라졌는지 여기서 읽습니다.'; } }
+    writeFileSync(pf, JSON.stringify(plan, null, 2));
+  }
+  const dr = await tool('draft', { dir: mdir }), ca = await tool('capture', { dir: mdir }), bu = await tool('build', { dir: mdir }), ch = await tool('check', { dir: mdir });
+  const sizes = existsSync(join(mdir, 'assets')) ? readdirSync(join(mdir, 'assets')).map((n) => JSON.parse(readFileSync(join(mdir, 'assets', n, 'meta.json'), 'utf8')).size) : [];
+  ok('MCP 도구만으로 모바일 화면 쇼케이스: 휴대폰 크기로 찍고 문제 0건', !made.isError && JSON.parse(readFileSync(join(mdir, 'showcase.json'), 'utf8')).browser.device === 'Pixel 7' && sizes.length > 0 && sizes.every((z) => z.width === 390 && z.height === 844) && !dr.isError && /실패 0/.test(ca.text) && !bu.isError && /문제 0건/.test(ch.text),
+    [ca.text.match(/DONE.*/)?.[0], ch.text.match(/문제 \d+건/)?.[0], JSON.stringify(sizes[0])].join(' · '));
+}
 // 밖에 나가면 안 되는 설정을 작업 폴더에 따로 두는지
 {
   const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'private-config.test.mjs')], { encoding: 'utf8', cwd: ROOT });
