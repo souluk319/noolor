@@ -50,6 +50,8 @@ export const loadShowcase = (dirArg) => {
   for (const k of ['browser', 'app', 'readonly', 'labels', 'theme']) cfg[k] = { ...DEFAULTS[k], ...(cfg[k] || {}) };
   for (const k of ['mask', 'sensitive', 'sets', 'flows']) cfg[k] ??= DEFAULTS[k];
   cfg.maskEmails ??= true;
+  // 모바일 기기로 찍으면 창 크기도 모바일이다. 가로로 긴 창 크기(PC 기본값)가 남아 있으면 390×844 로 본다
+  if (cfg.browser.device && !(raw.browser.viewport?.height > raw.browser.viewport?.width)) cfg.browser.viewport = { ...MOBILE_SIZE };
   const { width, height } = cfg.browser.viewport;
   if (width % 2 || height % 2) throw new Error('창 크기는 가로·세로 모두 짝수여야 합니다(영상 규격)');
   return { dir, file, cfg, work,
@@ -148,12 +150,23 @@ export const FORBID = [
 ];
 export const forbidRe = (cfg) => new RegExp([...FORBID, ...(cfg.readonly.forbid || [])].join('|'), 'i');
 
+// 브라우저를 여는 설정. browser.device 에 기기 이름(Pixel 7, iPhone 14 …)을 적으면 그 기기처럼 연다:
+// 모바일 화면 처리(isMobile), 터치, 브라우저 이름(userAgent). 둘러보기·로그인·찍기가 모두 이것을 쓴다
+const MOBILE_SIZE = { width: 390, height: 844 };
+export const contextOf = async (b) => {
+  const same = { viewport: b.viewport, colorScheme: b.colorScheme, locale: b.locale, timezoneId: b.timezone };
+  if (!b.device) return same;
+  const { devices } = await import('playwright'), d = devices[b.device];
+  if (!d?.isMobile) throw new Error(`browser.device 를 알 수 없습니다: ${b.device} (예: Pixel 7, iPhone 14, Galaxy S9+)`);
+  return { ...same, isMobile: true, hasTouch: true, userAgent: d.userAgent };
+};
+
 export const openBrowser = async (sc, { dpr, record } = {}) => {
   const { chromium } = await import('playwright');
-  const b = sc.cfg.browser;
+  const b = sc.cfg.browser, options = await contextOf(b);
   const browser = await chromium.launch({ headless: true });
   const ctx = await browser.newContext({
-    viewport: b.viewport, deviceScaleFactor: dpr ?? b.dpr, colorScheme: b.colorScheme, locale: b.locale, timezoneId: b.timezone,
+    ...options, deviceScaleFactor: dpr ?? b.dpr,
     // 사람이 직접 로그인해 둔 상태가 있으면 그것으로 연다(engine/session.mjs). 그러면 계정을 넣는 단계를 건너뛴다
     ...(existsSync(join(sc.work, 'session.json')) ? { storageState: join(sc.work, 'session.json') } : {}),
   });

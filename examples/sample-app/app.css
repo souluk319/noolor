@@ -28,3 +28,8 @@ td a{color:#4f46e5;font-weight:600;text-decoration:none}
 .login{max-width:340px;margin:120px auto;background:#fff;border:1px solid #e4e7ee;border-radius:14px;padding:28px}
 .login input{display:block;width:100%;margin:8px 0;padding:10px 12px;border:1px solid #d5d9e3;border-radius:8px;font:inherit}
 .muted{color:#6b7280}
+/* 모바일: 메뉴는 아래 탭, 표는 카드 */
+@media (max-width:600px){.shell{display:block}nav{position:fixed;inset:auto 0 0;z-index:5;flex-direction:row;border:0;border-top:1px solid #e4e7ee;padding:8px 10px 14px}nav .logo,nav .grp,nav .me{display:none}
+nav a{flex:1;text-align:center;padding:11px 4px}main{padding:22px 16px 96px}.kpis{grid-template-columns:1fr;gap:12px}.login{margin:90px 20px}
+.bar{flex-wrap:wrap}.bar input{width:100%;margin:0;font-size:16px}.bar button{padding:10px 16px}
+table,tbody{display:block}thead{display:none}tbody tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:14px 16px;border-bottom:1px solid #eef0f4}tbody td{padding:0;border:0}tbody td:nth-child(3){display:none}tbody td:nth-child(4){grid-row:1;grid-column:2}tbody td:nth-child(2),tbody td:nth-child(5){color:#6b7280;font-size:13px}}
