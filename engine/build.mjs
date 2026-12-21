@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { keepBlocked, loadShowcase, resolveTheme, ROOT, say, syncPlayer } from './lib.mjs';
+import { pinXBeside } from './pin-place.mjs';
 
 export const build = (dirArg) => {
   const sc = loadShowcase(dirArg);
@@ -130,7 +131,7 @@ export const build = (dirArg) => {
           // 요소 한가운데를 가리키면 핀이 글자를 가린다. 넓은 요소는 말풍선 쪽 가장자리로 핀을 옮긴다
           // 넓은 요소는 가장자리 안쪽에, 작은 버튼은 가장자리 바로 바깥에 둔다(작은 버튼 한가운데에 두면 아이콘이 가려진다)
           const centered = box && key === at[0] && (at[1] ?? 'c') === 'c' && !at[2];
-          if (centered && (dir4 === 'right' || dir4 === 'left')) { const inset = box.w > 0.045 ? 0.012 : -0.009; px = dir4 === 'right' ? box.x + box.w - inset : box.x + inset; }
+          if (centered && (dir4 === 'right' || dir4 === 'left')) { const b0 = elOf(set, st.shot, at[0]); px = pinXBeside(box, dir4, b0.tight ? b0.tight.w : b0.right - b0.left); }
           if (centered && !at[3] && (dir4 === 'bottom' || dir4 === 'top')) { const inset = box.h > 0.05 ? 0.006 : -0.016; py = dir4 === 'bottom' ? box.y + box.h - inset : box.y + inset; }
         }
         const hs = { x: r(px), y: r(py), direction: dir4, label: st.say, target: null };
