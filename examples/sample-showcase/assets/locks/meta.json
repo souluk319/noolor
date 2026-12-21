@@ -3,7 +3,7 @@
     "width": 1568,
     "height": 782
   },
-  "capturedAt": "2026-12-15T00:47:35.979Z",
+  "capturedAt": "2026-12-21T05:11:54.579Z",
   "shots": {
     "01-order": {
       "del": {
@@ -26,10 +26,15 @@
   "pages": {
     "01-order": "/order.html"
   },
-  "clips": {},
-  "notes": {
-    "clip:v02-recount": "화면 변화가 없어 영상을 만들지 않음"
+  "clips": {
+    "v02-recount": {
+      "frames": 46,
+      "seconds": 1.4166,
+      "trimmedSeconds": 0.253,
+      "loadingFrames": 0
+    }
   },
+  "notes": {},
   "failed": [
     "v01-delete: 읽기 전용 잠금: '주문 삭제' 는 누르지 않습니다. 화면을 열기만 하는 버튼이면 이 단계에 allow: \"사유\" 를 적으세요"
   ],
