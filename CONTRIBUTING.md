@@ -122,11 +122,11 @@ npm install
 | `mcp/server.mjs` | 도구 목록. 이름·인자가 바뀌면 연결된 에이전트가 전부 영향받는다 |
 | `skills/noolor/playbook.md`, `reference.md` | 에이전트가 따르는 절차. 코드와 말이 어긋나면 안 된다 |
 | `package.json`, `package-lock.json`, `.claude-plugin/*`, `.mcp.json` | 설치·연결이 여기에 달려 있다 |
-| `GUIDE.html`, `README.md`, `AGENTS.md` | 받는 사람이 처음 읽는 글 |
+| `GUIDE.html`, `README.md`, `docs/plugin.md`, `AGENTS.md` | 받는 사람이 처음 읽는 글 (README 는 제품 소개, 사용법은 docs/plugin.md) |
 
 같이 바뀌어야 하는 것(하나만 고치면 틀린 글이 남는다):
 
-- **MCP 도구를 더하거나 뺄 때**: `mcp/server.mjs` + `engine/selftest.mjs`(도구 개수) + `README.md` 도구 표 + `AGENTS.md`·`GUIDE.html` 의 "도구 16개" + `skills/noolor/playbook.md`
+- **MCP 도구를 더하거나 뺄 때**: `mcp/server.mjs` + `engine/selftest.mjs`(도구 개수) + `docs/plugin.md` 도구 표 + `AGENTS.md`·`GUIDE.html` 의 "도구 16개" + `skills/noolor/playbook.md`
 - **`showcase.json` 에 쓰는 항목을 바꿀 때**: 엔진 + `skills/noolor/reference.md` + `templates/` + `examples/` 의 견본
 - **재생기를 고칠 때**: `player/` 만 고친다. 쇼케이스 폴더 안의 사본은 엮을 때 복사되는 것이라 손대지 않는다
 - **버전**(`package.json`, `.claude-plugin/plugin.json`): 에이전트가 올리지 않는다. 사람이 `main` 에 합칠 때 올린다
