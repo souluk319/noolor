@@ -1,0 +1,32 @@
+# PR 마다 자체 시험(npm run selftest)을 돌린다. --full 은 오래 걸려 넣지 않는다(CONTRIBUTING.md 5).
+name: 자체 시험
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 브라우저와 ffmpeg 설치
+        run: |
+          npx playwright install --with-deps chromium firefox webkit
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - run: npm run selftest
