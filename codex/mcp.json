@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "productshow": {
+    "noolor": {
       "command": "node",
       "args": ["mcp/server.mjs", "--codex-plugin"],
       "cwd": ".",

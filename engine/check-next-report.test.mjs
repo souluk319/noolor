@@ -23,7 +23,7 @@ const sample = (name) => {
   return dir;
 };
 
-// 사람이 쓰는 길과 같이 MCP 의 productshow_check 로 부른다
+// 사람이 쓰는 길과 같이 MCP 의 noolor_check 로 부른다
 const check = (dir, args = {}) => new Promise((done, fail) => {
   const child = spawn(process.execPath, [join(ROOT, 'mcp', 'server.mjs')], { stdio: ['pipe', 'pipe', 'ignore'] });
   child.on('error', fail);
@@ -32,7 +32,7 @@ const check = (dir, args = {}) => new Promise((done, fail) => {
     child.stdin.end();
     done({ text: result.content[0].text, isError: !!result.isError, report: JSON.parse(readFileSync(join(dir, '.work', 'check', 'report.json'), 'utf8')) });
   });
-  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'productshow_check', arguments: { dir, ...args } } }) + '\n');
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'noolor_check', arguments: { dir, ...args } } }) + '\n');
 });
 
 test("정상 배치: 휴대폰 두 환경에서 '다음'을 누른 횟수가 남고 문제가 없다", async () => {

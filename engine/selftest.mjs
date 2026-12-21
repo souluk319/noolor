@@ -17,7 +17,7 @@ const SAMPLE_URL = 'http://localhost:4391';
 const dir = join(ROOT, 'examples', 'sample-showcase');
 const site = join(ROOT, 'examples', 'sample-site');
 const full = process.argv.includes('--full');
-// --auto: 견본 제품을 MCP 도구 하나(productshow_auto)로 처음부터 끝까지 실제로 만든다. AI(claude 명령)를 부르고 5분 안팎 걸려 따로 켠다
+// --auto: 견본 제품을 MCP 도구 하나(noolor_auto)로 처음부터 끝까지 실제로 만든다. AI(claude 명령)를 부르고 5분 안팎 걸려 따로 켠다
 const realAuto = process.argv.includes('--auto');
 const results = [], autoDirs = [];
 const ok = (name, pass, note = '') => { results.push({ name, pass }); console.log(`${pass ? '✔' : '✘'} ${name}${note ? '  ' + note : ''}`); };
@@ -75,15 +75,15 @@ const child = spawn(process.execPath, [join(ROOT, 'mcp', 'server.mjs')], { stdio
 const waiting = new Map(); let seq = 0;
 createInterface({ input: child.stdout }).on('line', (l) => { const m = JSON.parse(l); waiting.get(m.id)?.(m); waiting.delete(m.id); });
 const rpc = (method, params) => new Promise((done) => { const id = ++seq; waiting.set(id, done); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
-const tool = async (name, args = {}) => { const r = (await rpc('tools/call', { name: 'productshow_' + name, arguments: args })).result; return { text: r.content[0].text, isError: !!r.isError }; };
+const tool = async (name, args = {}) => { const r = (await rpc('tools/call', { name: 'noolor_' + name, arguments: args })).result; return { text: r.content[0].text, isError: !!r.isError }; };
 
 const app = await startServer(join(ROOT, 'examples', 'sample-app'));
 const freePort = () => new Promise((done, fail) => { const s = createServer().once('error', fail).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 try {
   const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'selftest', version: '0' } });
-  ok('MCP 서버가 응답한다', init.result?.serverInfo?.name === 'productshow');
+  ok('MCP 서버가 응답한다', init.result?.serverInfo?.name === 'noolor');
   const list = (await rpc('tools/list')).result.tools;
-  ok('도구 16개가 보인다', list.length === 16 && list.every((t) => t.description && t.inputSchema), list.map((t) => t.name.replace('productshow_', '')).join(' '));
+  ok('도구 16개가 보인다', list.length === 16 && list.every((t) => t.description && t.inputSchema), list.map((t) => t.name.replace('noolor_', '')).join(' '));
   ok('없는 도구는 오류로 답한다', (await tool('nope')).isError);
   ok('필수 값이 빠지면 오류로 답한다', (await tool('build')).isError);
   ok('절차서를 돌려준다', /## 2\. 둘러보기/.test((await tool('playbook')).text));
@@ -93,7 +93,7 @@ try {
   {
     const empty = join(ROOT, '.work', 'selftest-auto-empty'); mkdirSync(empty, { recursive: true });
     const st = await tool('auto', { dir: empty, action: 'status' }), go = await tool('auto', { dir: empty });
-    ok('자동 만들기 도구: 기록이 없으면 그렇다고, showcase.json 이 없으면 init 부터 하라고 답한다', st.isError && /돌린 기록이 없다/.test(st.text) && go.isError && /productshow_init/.test(go.text), st.text + ' / ' + go.text);
+    ok('자동 만들기 도구: 기록이 없으면 그렇다고, showcase.json 이 없으면 init 부터 하라고 답한다', st.isError && /돌린 기록이 없다/.test(st.text) && go.isError && /noolor_init/.test(go.text), st.text + ' / ' + go.text);
   }
   // 민감 정보 꼴: 줄표·밑줄로 이은 사설 IP도 잡고, 날짜·버전·공인 IP는 잡지 않는다
   const ipOf = (s) => findSensitive(s).filter((h) => h.kind === '내부 IP 꼴').length;
@@ -245,9 +245,9 @@ try {
     rmSync(tmp, { recursive: true, force: true });
   }
 
-  const em = await tool('embed', { dir, site, page: 'index.html', marker: '<!-- productshow -->' });
+  const em = await tool('embed', { dir, site, page: 'index.html', marker: '<!-- noolor -->' });
   ok('페이지에 넣기: 섹션이 들어가고 실제로 뜬다', /확인: 페이지에서 쇼케이스가 떴습니다/.test(em.text), em.text.split('\n').find((l) => l.startsWith('복사')));
-  ok('페이지에 넣기: 계정 파일·설정이 딸려 가지 않는다', !existsSync(join(site, 'productshow', 'parcel-desk', '.env')) && !existsSync(join(site, 'productshow', 'parcel-desk', 'showcase.json')));
+  ok('페이지에 넣기: 계정 파일·설정이 딸려 가지 않는다', !existsSync(join(site, 'noolor', 'parcel-desk', '.env')) && !existsSync(join(site, 'noolor', 'parcel-desk', 'showcase.json')));
 
   // 로그인 이어받기: 창을 띄우고, 사람 대신 시험이 그 창에 붙어 견본 제품(내 컴퓨터)에 로그인한다. 그 뒤 계정 설정이 없는 폴더가 받은 상태만으로 열리는지 본다
   {
