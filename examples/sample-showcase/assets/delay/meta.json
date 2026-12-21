@@ -3,7 +3,7 @@
     "width": 1568,
     "height": 782
   },
-  "capturedAt": "2026-12-15T00:47:15.304Z",
+  "capturedAt": "2026-12-21T05:11:32.614Z",
   "shots": {
     "01-home": {
       "lateCard": {
@@ -185,24 +185,28 @@
   },
   "clips": {
     "v01-open-late": {
-      "frames": 4,
-      "seconds": 0.8,
-      "trimmedSeconds": 1.7407
+      "frames": 14,
+      "seconds": 0.8833,
+      "trimmedSeconds": 1.6773,
+      "loadingFrames": 3
     },
     "v02-open-order": {
-      "frames": 3,
-      "seconds": 0.6167,
-      "trimmedSeconds": 0.5342
+      "frames": 15,
+      "seconds": 0.9,
+      "trimmedSeconds": 0.2556,
+      "loadingFrames": 0
     },
     "v03-back": {
-      "frames": 4,
-      "seconds": 0.8,
-      "trimmedSeconds": 1.7498
+      "frames": 14,
+      "seconds": 0.8833,
+      "trimmedSeconds": 1.6872,
+      "loadingFrames": 3
     },
     "v04-search": {
-      "frames": 13,
-      "seconds": 1.7,
-      "trimmedSeconds": 2.5242
+      "frames": 54,
+      "seconds": 2.2,
+      "trimmedSeconds": 2.017,
+      "loadingFrames": 0
     }
   },
   "notes": {
