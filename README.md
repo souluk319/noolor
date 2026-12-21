@@ -1,5 +1,8 @@
 <div align="center">
-  <img src="editor/brand/noolor-logo-mix.svg" alt="Noolor" width="360">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/noolor-logo-mix-on-dark.svg">
+    <img src="editor/brand/noolor-logo-mix.svg" alt="Noolor" width="360">
+  </picture>
   <h3>방문자가 직접 눌러 보는 제품 데모</h3>
   <p><strong>Claude Code · Codex용 MCP 플러그인</strong></p>
   <p>제품 주소와 시연할 기능을 알려 주세요.<br>Noolor가 실제 화면을 촬영해 웹사이트에 넣을 데모를 만듭니다.</p>
