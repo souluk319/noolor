@@ -358,6 +358,12 @@ if (full) {
   const m = r.stdout.match(/# pass (\d+)[\s\S]*?# fail (\d+)/) || r.stdout.match(/ℹ pass (\d+)[\s\S]*?ℹ fail (\d+)/);
   ok('영상 부품: 로딩 구간 빼기·누름 표시 시험', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
 }
+// 핀 자리: 엮기가 작은 요소의 핀을 점검과 같은 기준으로 바깥에 두는가
+{
+  const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'pin-place.test.mjs')], { encoding: 'utf8', cwd: ROOT });
+  const m = r.stdout.match(/# pass (\d+)[\s\S]*?# fail (\d+)/) || r.stdout.match(/ℹ pass (\d+)[\s\S]*?ℹ fail (\d+)/);
+  ok('핀 자리: 작은 요소는 점검과 같은 기준으로 바깥에', r.status === 0, m ? `통과 ${m[1]} · 실패 ${m[2]}` : (r.stderr || r.stdout).slice(-200));
+}
 // 배치 × 설명 방식 × 제어기 자리: PC 와 모바일에서 모든 단계
 {
   const r = spawnSync(process.execPath, ['--test', join(ROOT, 'engine', 'player-design.test.mjs')], { encoding: 'utf8', cwd: ROOT });
