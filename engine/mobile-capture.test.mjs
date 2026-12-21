@@ -112,8 +112,8 @@ test('세로 쇼케이스가 PC·모바일 페이지에서 화면 높이를 넘�
 test('액자(iframe)로 넣어도 높이가 끝없이 바뀌지 않고 잘리지 않는다', async () => {
   const cfg = read('showcase.json'); cfg.design = { layout: 'remote', guide: 'bubble' }; writeFileSync(file, JSON.stringify(cfg, null, 2));
   const site = join(dir, '.work', 'site'); mkdirSync(site, { recursive: true });
-  writeFileSync(join(site, 'index.html'), '<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><!-- productshow --></body>');
-  const em = await run('embed', `--site=${site}`, '--page=index.html', '--marker=<!-- productshow -->', '--mode=iframe'); assert.equal(em.code, 0, em.text);
+  writeFileSync(join(site, 'index.html'), '<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><!-- noolor --></body>');
+  const em = await run('embed', `--site=${site}`, '--page=index.html', '--marker=<!-- noolor -->', '--mode=iframe'); assert.equal(em.code, 0, em.text);
   const srv = await startServer(site, 0); servers.push(srv);
   const p = await browser.newPage(SIZES.pc); await p.goto(srv.url + '/index.html');
   const frame = await (await p.waitForSelector('iframe')).contentFrame(); await frame.waitForFunction(() => document.querySelector('#p').__ipd?.current);

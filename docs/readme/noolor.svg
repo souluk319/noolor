@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 236" width="1120" height="236" role="img" aria-labelledby="title">
-  <title id="title">ProductShow</title>
+  <title id="title">Noolor</title>
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="1" y2="0.5">
       <stop stop-color="#0b193e"/><stop offset=".53" stop-color="#102769"/><stop offset="1" stop-color="#2458bf"/>
@@ -21,7 +21,7 @@
     <g fill="none" stroke="#9fcbff" opacity=".2">
       <circle cx="894" cy="113" r="216"/><circle cx="894" cy="113" r="277"/>
     </g>
-    <!-- Original ProductShow mark from skills/productshow/assets/icon.svg. -->
+    <!-- Original Noolor mark from skills/noolor/assets/icon.svg. -->
     <g transform="translate(57 62) scale(.109375)">
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="0.8" y2="1">
@@ -51,7 +51,7 @@
     C609 900 584 893 580 870 Z"/>
     </g>
     <rect x="57.5" y="62.5" width="111" height="111" rx="23.6" stroke="#a2dfff" fill="none" opacity=".33"/>
-    <text x="196" y="142" font-family="Arial, Helvetica, sans-serif" font-size="72" font-weight="700" letter-spacing="-3.3" fill="#fff">ProductShow</text>
+    <text x="196" y="142" font-family="Arial, Helvetica, sans-serif" font-size="72" font-weight="700" letter-spacing="-3.3" fill="#fff">Noolor</text>
     <!-- A visitor follows a pin in the player. -->
     <rect x="721" y="36" width="311" height="184" rx="14" fill="#0b215b" opacity=".26"/>
     <rect x="731" y="23" width="311" height="184" rx="14" fill="#9bdfff" opacity=".32"/>

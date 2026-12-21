@@ -169,8 +169,8 @@ test('탭과 액자(iframe)로 넣어도 높이가 내용에 맞는다', async (
   assert(gap < 2, `탭 칸과 재생기 높이가 다름 ${gap}`);
   await tab.context().close();
   const site = mkdtempSync(join(base, 'site-'));
-  writeFileSync(join(site, 'index.html'), '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><!-- productshow --></body>');
-  const r = spawnSync(process.execPath, [join(ROOT, 'engine', 'embed.mjs'), dir, `--site=${site}`, '--page=index.html', '--marker=<!-- productshow -->', '--mode=iframe'], { encoding: 'utf8' });
+  writeFileSync(join(site, 'index.html'), '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><!-- noolor --></body>');
+  const r = spawnSync(process.execPath, [join(ROOT, 'engine', 'embed.mjs'), dir, `--site=${site}`, '--page=index.html', '--marker=<!-- noolor -->', '--mode=iframe'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const srv = await startServer(site, 0); servers.push(srv);
   for (const ctx of [PC, MOBILE]) {

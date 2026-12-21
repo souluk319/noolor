@@ -1,14 +1,14 @@
 {
-  "name": "productshow",
-  "version": "0.2.0",
+  "name": "noolor",
+  "version": "0.3.0",
   "description": "실제 제품 화면으로 웹사이트에서 체험할 수 있는 데모를 만듭니다.",
   "skills": "./skills/",
   "mcpServers": "./codex/mcp.json",
   "interface": {
-    "displayName": "ProductShow",
+    "displayName": "Noolor",
     "shortDescription": "제품 화면을 촬영하고 클릭형 데모를 만듭니다.",
     "developerName": "Cywell",
-    "composerIcon": "./skills/productshow/assets/icon-small.png",
-    "logo": "./skills/productshow/assets/icon-large.png"
+    "composerIcon": "./skills/noolor/assets/icon-small.png",
+    "logo": "./skills/noolor/assets/icon-large.png"
   }
 }

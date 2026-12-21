@@ -11,16 +11,16 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const json = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
 const manifest = json('.codex-plugin/plugin.json');
-const server = json(manifest.mcpServers).mcpServers.productshow;
+const server = json(manifest.mcpServers).mcpServers.noolor;
 
 test('Codex와 Claude의 스킬과 서버 경로를 구분한다', () => {
-  assert.equal(manifest.name, 'productshow');
-  assert.ok(existsSync(join(root, manifest.skills, 'productshow/SKILL.md')));
+  assert.equal(manifest.name, 'noolor');
+  assert.ok(existsSync(join(root, manifest.skills, 'noolor/SKILL.md')));
   assert.equal(server.cwd, '.');
   assert.equal(server.command, 'node');
   assert.deepEqual(server.args, ['mcp/server.mjs', '--codex-plugin']);
   assert.ok(server.tool_timeout_sec >= 900);
-  assert.deepEqual(json('.mcp.json').mcpServers.productshow.args, ['${CLAUDE_PLUGIN_ROOT}/mcp/server.mjs']);
+  assert.deepEqual(json('.mcp.json').mcpServers.noolor.args, ['${CLAUDE_PLUGIN_ROOT}/mcp/server.mjs']);
 });
 
 test('처음 연결할 때는 설치하지 않고 준비가 실패한 뒤에도 같은 세션에서 재시도한다',
@@ -48,10 +48,10 @@ test('처음 연결할 때는 설치하지 않고 준비가 실패한 뒤에도 
     await request('initialize', { protocolVersion: '2025-06-18' });
     const { tools } = await request('tools/list');
     assert.equal(tools.length, 13);
-    const doctor = tools.find((tool) => tool.name === 'productshow_doctor');
+    const doctor = tools.find((tool) => tool.name === 'noolor_doctor');
     assert.equal(doctor.annotations.readOnlyHint, false);
     assert.equal(doctor.annotations.openWorldHint, true);
-    const book = await request('tools/call', { name: 'productshow_playbook', arguments: {} });
+    const book = await request('tools/call', { name: 'noolor_playbook', arguments: {} });
     assert.equal(book.isError, false);
     assert.equal(existsSync(join(dir, 'node_modules')), false);
 

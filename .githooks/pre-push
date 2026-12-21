@@ -1,9 +1,9 @@
 #!/bin/sh
 # main 으로 가는 푸시를 막는다. 예외는 소유자뿐이다 (CONTRIBUTING.md 2번).
 # 소유자 예외는 두 가지가 다 있어야 통한다:
-#   1) 이 컴퓨터의 저장소에 소유자 표시가 있다:  git config productshow.owner true   (소유자가 한 번만)
+#   1) 이 컴퓨터의 저장소에 소유자 표시가 있다:  git config noolor.owner true   (소유자가 한 번만)
 #   2) 그 푸시를 일부러 한다는 표시:              ALLOW_MAIN_PUSH=1 git push origin main
-owner=$(git config --get productshow.owner 2>/dev/null)
+owner=$(git config --get noolor.owner 2>/dev/null)
 while read -r local_ref local_sha remote_ref remote_sha; do
   if [ "$remote_ref" = "refs/heads/main" ]; then
     if [ "$owner" = "true" ] && [ "$ALLOW_MAIN_PUSH" = "1" ]; then continue; fi

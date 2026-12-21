@@ -1,6 +1,6 @@
 # 작업 규칙: 여러 에이전트가 같이 고칠 때
 
-이 저장소를 **고치러** 온 사람·에이전트가 읽는 글이다. (productshow 를 내 에이전트에 연결해서 **쓰려는** 것이면 `AGENTS.md` 로 간다.)
+이 저장소를 **고치러** 온 사람·에이전트가 읽는 글이다. (noolor 를 내 에이전트에 연결해서 **쓰려는** 것이면 `AGENTS.md` 로 간다.)
 
 목적은 하나다. 여러 에이전트가 동시에 일해도 서로의 작업을 덮거나 깨지 않게 한다.
 방법은 네 가지다. **일하기 전에 이슈로 "무엇을 어디까지 고칠지"를 먼저 알린다. 각자 자기 브랜치와 자기 폴더에서 일한다. 여럿이 같이 쓰는 파일은 한 번에 한 에이전트만 만진다. 합치기 전에 같은 시험을 통과시킨다.**
@@ -8,7 +8,7 @@
 흐름은 이렇다: 이슈·PR 검색 → 이슈 발행(문제 + 수정 계획 + 범위) → 맡았다고 표시 → 그 이슈 번호로 브랜치·폴더 → 이슈 범위 안에서만 작업 → 시험 → `dev` 로 PR → 합쳐지면 이슈 닫기.
 규칙마다 붙은 `[n]` 은 맨 아래 "근거" 의 번호다.
 
-이 저장소는 `souluk319/productshow` 에서 2026-12-17 에 옮겨 왔다. 옮기기 전 커밋과 이 글에 적힌 `#번호` 는 옛 저장소의 번호다. 옛 저장소의 이슈를 가리킬 때는 `souluk319/productshow#번호` 로 쓴다.
+이 저장소는 `souluk319/noolor` 에서 2026-12-17 에 옮겨 왔다. 옮기기 전 커밋과 이 글에 적힌 `#번호` 는 옛 저장소의 번호다. 옛 저장소의 이슈를 가리킬 때는 `souluk319/noolor#번호` 로 쓴다.
 
 ## 1. 이슈 먼저
 
@@ -90,9 +90,9 @@ git branch -r --list "origin/work/*"                  # 지금 진행 중인 작
 
 **`main` 직접 푸시는 훅이 막는다. 예외는 소유자뿐이다.** `npm install` 을 하면 이 저장소의 `pre-push` 훅(`.githooks/pre-push`)이 걸리고, `main` 으로 가는 푸시는 거절된다. 걸렸는지는 `git config core.hooksPath` 가 `.githooks` 를 내는지로 본다.
 
-- 소유자 예외는 두 가지가 다 있어야 통한다. 소유자의 컴퓨터에 한 번 해 두는 표시(`git config productshow.owner true`)와, 그 푸시를 일부러 한다는 표시(`ALLOW_MAIN_PUSH=1`)다
+- 소유자 예외는 두 가지가 다 있어야 통한다. 소유자의 컴퓨터에 한 번 해 두는 표시(`git config noolor.owner true`)와, 그 푸시를 일부러 한다는 표시(`ALLOW_MAIN_PUSH=1`)다
 - 소유자가 `dev` 를 `main` 에 올릴 때: `git checkout main && git merge --ff-only origin/dev && ALLOW_MAIN_PUSH=1 git push origin main` (PowerShell 은 `$env:ALLOW_MAIN_PUSH=1; git push origin main`)
-- 소유자가 아닌 작업자와 에이전트는 `productshow.owner` 를 켜지 않고, `ALLOW_MAIN_PUSH` 를 쓰지 않고, `--no-verify` 로 훅을 건너뛰지 않는다. 소유자 컴퓨터에서 도는 에이전트도 마찬가지다
+- 소유자가 아닌 작업자와 에이전트는 `noolor.owner` 를 켜지 않고, `ALLOW_MAIN_PUSH` 를 쓰지 않고, `--no-verify` 로 훅을 건너뛰지 않는다. 소유자 컴퓨터에서 도는 에이전트도 마찬가지다
 - 이 훅은 각자 컴퓨터에서 도는 장치다. GitHub 화면이나 `gh pr merge` 로 `main` 에 합치는 것은 막지 못한다(GitHub 의 브랜치 보호는 지금 요금제의 비공개 저장소에서 켤 수 없다). 그래서 `main` 으로 가는 PR은 소유자만 합친다는 규칙은 그대로 지킨다
 
 ## 3. 폴더: 한 폴더에 한 에이전트
@@ -120,14 +120,14 @@ npm install
 | `engine/lib.mjs` | 찍기·엮기·점검이 모두 가져다 쓴다 |
 | `player/player.js`, `player/player.css` | 만들어진 모든 쇼케이스에 복사된다 |
 | `mcp/server.mjs` | 도구 목록. 이름·인자가 바뀌면 연결된 에이전트가 전부 영향받는다 |
-| `skills/productshow/playbook.md`, `reference.md` | 에이전트가 따르는 절차. 코드와 말이 어긋나면 안 된다 |
+| `skills/noolor/playbook.md`, `reference.md` | 에이전트가 따르는 절차. 코드와 말이 어긋나면 안 된다 |
 | `package.json`, `package-lock.json`, `.claude-plugin/*`, `.mcp.json` | 설치·연결이 여기에 달려 있다 |
 | `GUIDE.html`, `README.md`, `AGENTS.md` | 받는 사람이 처음 읽는 글 |
 
 같이 바뀌어야 하는 것(하나만 고치면 틀린 글이 남는다):
 
-- **MCP 도구를 더하거나 뺄 때**: `mcp/server.mjs` + `engine/selftest.mjs`(도구 개수) + `README.md` 도구 표 + `AGENTS.md`·`GUIDE.html` 의 "도구 16개" + `skills/productshow/playbook.md`
-- **`showcase.json` 에 쓰는 항목을 바꿀 때**: 엔진 + `skills/productshow/reference.md` + `templates/` + `examples/` 의 견본
+- **MCP 도구를 더하거나 뺄 때**: `mcp/server.mjs` + `engine/selftest.mjs`(도구 개수) + `README.md` 도구 표 + `AGENTS.md`·`GUIDE.html` 의 "도구 16개" + `skills/noolor/playbook.md`
+- **`showcase.json` 에 쓰는 항목을 바꿀 때**: 엔진 + `skills/noolor/reference.md` + `templates/` + `examples/` 의 견본
 - **재생기를 고칠 때**: `player/` 만 고친다. 쇼케이스 폴더 안의 사본은 엮을 때 복사되는 것이라 손대지 않는다
 - **버전**(`package.json`, `.claude-plugin/plugin.json`): 에이전트가 올리지 않는다. 사람이 `main` 에 합칠 때 올린다
 
