@@ -70,7 +70,7 @@ git branch -r --list "origin/work/*"                  # 지금 진행 중인 작
   - 이슈가 여럿이면 줄마다 하나씩 쓴다: `Closes #12` 다음 줄에 `Closes #15`. `Closes #12, #15` 는 앞의 것만 닫는다
   - 이슈의 일부만 고치는 PR, 참고로만 거는 이슈는 `Refs #<번호>` 로 쓴다(닫히지 않는다). 남은 일을 PR 본문에 적는다
   - PR 제목이 아니라 **본문**에 쓴다. 나중에 번호를 고치면 본문을 고친다(댓글로 달면 닫히지 않는다)
-- GitHub 는 PR이 저장소의 기본 브랜치로 갈 때만 이 낱말을 따른다. 이 저장소의 기본 브랜치는 `dev` 라서 `dev` 에 합쳐지는 순간 이슈가 닫힌다. **합친 쪽은 합친 뒤 이슈가 닫혔는지 본다**(`gh issue view <번호> --json state`). 낱말을 잘못 써서 열려 있으면 `gh issue close <번호> --comment "dev 에 합침: #<PR 번호>"` 로 닫는다 [3]
+- GitHub 는 PR이 저장소의 기본 브랜치(`main`)로 갈 때만 이 낱말을 따른다. `dev` 로 가는 PR은 `.github/workflows/close-issues.yml` 이 위와 같은 규칙으로 합쳐진 뒤 이슈를 닫는다. **합친 쪽은 합친 뒤 이슈가 닫혔는지 본다**(`gh issue view <번호> --json state`). 낱말을 잘못 써서 열려 있으면 `gh issue close <번호> --comment "dev 에 합침: #<PR 번호>"` 로 닫는다 [3]
 - 하다가 발견해서 새로 낸 이슈 번호를 PR 본문에 적는다
 
 ## 2. 브랜치
@@ -78,10 +78,11 @@ git branch -r --list "origin/work/*"                  # 지금 진행 중인 작
 | 브랜치 | 무엇인가 | 누가 올리나 |
 | --- | --- | --- |
 | `main` | 밖으로 넘겨준 판. 디자이너·부서원이 받아 쓰는 것 | **사람만.** `dev` 에서 확인한 것을 사람이 합친다 |
-| `dev` | 작업을 모으는 곳이자 저장소의 기본 브랜치. 항상 자체 시험이 통과하는 상태여야 한다 | 작업 브랜치를 PR로 합친다. 직접 커밋하지 않는다 |
+| `dev` | 작업을 모으는 곳. 항상 자체 시험이 통과하는 상태여야 한다 | 작업 브랜치를 PR로 합친다. 직접 커밋하지 않는다 |
 | `work/<이슈 번호>-<주제>` | 이슈 하나. 예: `work/12-pin-overlap`, `work/15-guide-colors` | 그 이슈를 맡은 에이전트 하나 |
 
 - 작업 브랜치는 항상 최신 `origin/dev` 에서 딴다. `main` 에서 따지 않는다
+- 플러그인 설치본은 `main` 을 받아 가고, **버전이 바뀌어야** 업데이트로 본다. 사용자에게 나가는 변경을 `main` 에 올릴 때 `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `package.json`(+ `package-lock.json`) 의 `version` 을 같은 값으로 올린다
 - 브랜치 하나에 이슈 하나, PR 하나. 하다가 다른 문제를 발견하면 새 이슈를 낸다(1-4)
 - 에이전트는 `main` 에 커밋·푸시·합치기를 하지 않는다. `dev` → `main` 은 사람이 한다
 - 강제 푸시(`--force`), 남의 브랜치 리베이스·삭제는 하지 않는다. 내 브랜치를 `dev` 에 맞출 때는 `git merge origin/dev` 로 한다
@@ -125,7 +126,7 @@ npm install
 
 같이 바뀌어야 하는 것(하나만 고치면 틀린 글이 남는다):
 
-- **MCP 도구를 더하거나 뺄 때**: `mcp/server.mjs` + `engine/selftest.mjs`(도구 개수) + `README.md` 도구 표 + `AGENTS.md`·`GUIDE.html` 의 "도구 13개" + `skills/productshow/playbook.md`
+- **MCP 도구를 더하거나 뺄 때**: `mcp/server.mjs` + `engine/selftest.mjs`(도구 개수) + `README.md` 도구 표 + `AGENTS.md`·`GUIDE.html` 의 "도구 16개" + `skills/productshow/playbook.md`
 - **`showcase.json` 에 쓰는 항목을 바꿀 때**: 엔진 + `skills/productshow/reference.md` + `templates/` + `examples/` 의 견본
 - **재생기를 고칠 때**: `player/` 만 고친다. 쇼케이스 폴더 안의 사본은 엮을 때 복사되는 것이라 손대지 않는다
 - **버전**(`package.json`, `.claude-plugin/plugin.json`): 에이전트가 올리지 않는다. 사람이 `main` 에 합칠 때 올린다
@@ -138,6 +139,7 @@ npm run selftest -- --full      # engine/, player/, editor/, mcp/ 를 고쳤으�
 claude plugin validate .        # .claude-plugin/, .mcp.json, skills/ 를 고쳤으면
 ```
 
+- PR을 열면 GitHub Actions 가 `npm run selftest` 를 다시 돌린다(`.github/workflows/selftest.yml`). 빨갛게 끝나면 합치지 않는다
 - 실패가 하나라도 있으면 PR을 열지 않는다. 시험을 고쳐서 통과시키지 않는다(시험이 틀렸다고 보면 그 이유를 PR에 적는다)
 - 자체 시험은 빈 포트를 골라 쓰므로 작업 폴더가 다르면 동시에 돌려도 된다. 견본 폴더(`examples/sample-*`)는 작업 폴더마다 하나라, 한 폴더에서 두 번을 동시에 돌리지는 않는다
 - 미리보기·에디터 서버는 포트를 정해 주지 않는다. 안 주면 4310 부터 비어 있는 포트를 알아서 고르고, 뜬 주소를 알려 준다. 내가 띄운 서버만 끈다(남의 서버가 포트를 쓰고 있어도 끄지 않는다)

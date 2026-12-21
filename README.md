@@ -1,8 +1,8 @@
 <div align="center">
-  <img src="docs/readme/productshow.svg" alt="ProductShow" width="1000">
+  <img src="editor/brand/noolor-logo-mix.svg" alt="Noolor" width="360">
   <h3>방문자가 직접 눌러 보는 제품 데모</h3>
   <p><strong>Claude Code · Codex용 MCP 플러그인</strong></p>
-  <p>제품 주소와 시연할 기능을 알려 주세요.<br>ProductShow가 실제 화면을 촬영해 웹사이트에 넣을 데모를 만듭니다.</p>
+  <p>제품 주소와 시연할 기능을 알려 주세요.<br>Noolor가 실제 화면을 촬영해 웹사이트에 넣을 데모를 만듭니다.</p>
   <p><a href="#작동-방식">작동 방식</a> · <a href="#설치"><strong>설치</strong></a> · <a href="#예제-실행">예제 실행</a> · <a href="#내-제품으로-만들기">첫 데모</a> · <a href="#에디터">에디터</a> · <a href="#사이트에-넣기">배포</a></p>
 </div>
 
@@ -22,7 +22,7 @@
 
 ## 작동 방식
 
-ProductShow는 **제품 주소와 테스트 계정을 받아, 방문자가 웹사이트에서 직접 눌러 보는 데모를 만드는 도구**입니다. 데모는 제품을 실제로 연결하지 않습니다. 미리 찍어 둔 화면과 짧은 전환 영상을 잇고, 그 위에 핀과 말풍선을 붙여 "여기를 누르면 이렇게 된다"를 보여 줍니다.
+Noolor는 **제품 주소와 테스트 계정을 받아, 방문자가 웹사이트에서 직접 눌러 보는 데모를 만드는 도구**입니다. 데모는 제품을 실제로 연결하지 않습니다. 미리 찍어 둔 화면과 짧은 전환 영상을 잇고, 그 위에 핀과 말풍선을 붙여 "여기를 누르면 이렇게 된다"를 보여 줍니다.
 
 | 순서 | 하는 일 | 남는 것 |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ ProductShow는 **제품 주소와 테스트 계정을 받아, 방문자가 웹�
 
 ## 설치
 
-[Claude Code](#claude-code)와 [Codex](#codex) 중 사용하는 도구에 맞춰 플러그인을 설치하세요. ProductShow 스킬과 MCP 서버가 함께 등록됩니다.
+[Claude Code](#claude-code)와 [Codex](#codex) 중 사용하는 도구에 맞춰 플러그인을 설치하세요. Noolor 스킬과 MCP 서버가 함께 등록됩니다. 명령과 도구 이름은 아직 예전 이름인 `productshow`(`/productshow`, `productshow_*`)를 씁니다.
 
 [Node.js](https://nodejs.org/) 20 이상과 npm, Git이 필요합니다. 화면 전환을 영상으로 녹화하려면 [FFmpeg](https://ffmpeg.org/download.html)도 설치하세요.
 
@@ -96,7 +96,7 @@ node codex/install.mjs --project="../my-site"
   "mcpServers": {
     "productshow": {
       "command": "node",
-      "args": ["C:/tools/productshow/mcp/server.mjs"]
+      "args": ["C:/tools/noolor/mcp/server.mjs"]
     }
   }
 }
@@ -116,6 +116,17 @@ node codex/install.mjs --project="../my-site"
 | Codex MCP 서버 | `codex mcp list` | `productshow` 옆에 `enabled` |
 
 등록을 확인한 뒤 새 대화에서 `productshow_doctor`를 실행합니다. Node.js, Playwright, 브라우저 세 종류와 FFmpeg의 설치 상태가 나옵니다. Chromium은 화면 촬영에 쓰고, Firefox와 WebKit으로는 같은 데모가 다른 브라우저에서도 제대로 보이는지 확인합니다.
+
+### 업데이트
+
+새 판이 나오면 마켓플레이스 목록을 새로 받은 뒤 플러그인을 업데이트하고, Claude Code나 Codex를 다시 여세요.
+
+```sh
+claude plugin marketplace update cywell-tools
+claude plugin update productshow@cywell-tools
+```
+
+Codex는 `codex plugin marketplace upgrade cywell-tools`로 목록을 새로 받은 뒤 다시 열면 됩니다. `claude plugin list`에서 버전을 확인할 수 있습니다. 소스 코드를 직접 쓰는 경우에는 저장소에서 `git pull`과 `npm ci`를 실행합니다.
 
 바로 시작하려면 [내 제품으로 만들기](#내-제품으로-만들기)로 이동하세요. 아래 예제로 에디터를 먼저 사용해 봐도 좋습니다.
 
@@ -153,13 +164,13 @@ node engine/serve.mjs .work/lesson
 
 ## 내 제품으로 만들기
 
-주소와 테스트 계정만 있으면 됩니다. 무엇을 어떤 순서로 보여 줄지는 ProductShow가 정합니다.
+주소와 테스트 계정만 있으면 됩니다. 무엇을 어떤 순서로 보여 줄지는 Noolor가 정합니다.
 
 ```text
 /productshow https://demo.example.com
 ```
 
-ProductShow가 제품을 둘러보고, 사는 사람이 관심을 가질 화면과 이야기를 골라 문구를 쓰고, 찍고, 스스로 사진을 검토해 다시 찍고, 시험용 이름은 예시 이름으로 바꾸고, 여섯 가지 브라우저 환경에서 점검까지 마칩니다(`productshow_auto`, 15~25분). 저장·삭제·승인처럼 데이터를 바꾸는 버튼은 누르지 않습니다. 끝나면 미리보기 주소를 받아 완성본을 보고, 고칠 곳만 말하거나 에디터에서 고칩니다. 끝까지 해결하지 못한 것이 있으면 그 목록을 함께 받습니다.
+Noolor가 제품을 둘러보고, 사는 사람이 관심을 가질 화면과 이야기를 골라 문구를 쓰고, 찍고, 스스로 사진을 검토해 다시 찍고, 시험용 이름은 예시 이름으로 바꾸고, 여섯 가지 브라우저 환경에서 점검까지 마칩니다(`productshow_auto`, 15~25분). 저장·삭제·승인처럼 데이터를 바꾸는 버튼은 누르지 않습니다. 끝나면 미리보기 주소를 받아 완성본을 보고, 고칠 곳만 말하거나 에디터에서 고칩니다. 끝까지 해결하지 못한 것이 있으면 그 목록을 함께 받습니다.
 
 중심 화면 고르기, 문구 쓰기, 사진 검토 같은 판단은 Claude가 합니다. 이 컴퓨터에 Claude Code가 설치돼 있으면 `claude` 명령으로 묻고, 저장소 폴더의 `.env` 에 `ANTHROPIC_API_KEY=...` 한 줄을 두거나(git 이 무시해 올라가지 않습니다) 서버에서 같은 이름의 환경 변수를 두면 Messages API로 묻습니다. 키가 있어도 `claude` 명령을 쓰려면 `NOOLOR_AI=claude` 로 둡니다. API로 물으면 쓴 토큰과 대략의 비용이 작업 폴더의 `auto.json` 에 `ai` 로 남습니다. 키를 쇼케이스 폴더나 커밋하는 파일에 두지 마세요. 왜 키가 필요한지, 어떻게 고르는지, 비용은 [docs/ai.md](docs/ai.md)에 있습니다.
 
@@ -181,9 +192,9 @@ $productshow https://demo.example.com
 토폴로지에서 어느 그룹에 속한 노드인지 찾는 데모를 만들어 줘.
 ```
 
-이렇게 장면을 지정하거나 구성을 먼저 확인하겠다고 하면, ProductShow가 화면을 둘러보고 시연 순서를 제안합니다. 촬영 전에 빠진 단계나 불필요한 장면이 있는지 확인하세요. 예를 들어 차단 사유만 보여 주려면 정책을 변경하는 단계까지 넣을 필요는 없습니다.
+이렇게 장면을 지정하거나 구성을 먼저 확인하겠다고 하면, Noolor가 화면을 둘러보고 시연 순서를 제안합니다. 촬영 전에 빠진 단계나 불필요한 장면이 있는지 확인하세요. 예를 들어 차단 사유만 보여 주려면 정책을 변경하는 단계까지 넣을 필요는 없습니다.
 
-구성안을 확정하면 ProductShow가 화면과 전환 장면을 촬영하고 클릭할 곳에 핀과 말풍선을 붙입니다. 브라우저별 검사가 끝나면 미리보기에서 데모를 직접 실행해 보세요. 설명이 필요한 부분은 에디터에서 고칠 수 있습니다.
+구성안을 확정하면 Noolor가 화면과 전환 장면을 촬영하고 클릭할 곳에 핀과 말풍선을 붙입니다. 브라우저별 검사가 끝나면 미리보기에서 데모를 직접 실행해 보세요. 설명이 필요한 부분은 에디터에서 고칠 수 있습니다.
 
 [스킬 사용 예시 GIF](docs/readme/skill.gif)는 구성안을 검토하는 대화를 짧게 재구성한 그림입니다. 세부 절차는 [제작 가이드](skills/productshow/playbook.md)에 나와 있습니다.
 
@@ -195,7 +206,7 @@ $productshow https://demo.example.com
 
 ## 에디터
 
-![ProductShow 에디터의 단계 목록과 미리보기, 설정 패널에서 말풍선 문구와 방향을 바꾸고 핀을 옮기는 모습](docs/readme/editor.gif)
+![Noolor 에디터의 단계 목록과 미리보기, 설정 패널에서 말풍선 문구와 방향을 바꾸고 핀을 옮기는 모습](docs/readme/editor.gif)
 
 왼쪽에서 단계를 선택하면 가운데에 해당 장면이 열립니다. 오른쪽에서 문구와 위치를 바꾸면서 결과를 바로 확인할 수 있습니다.
 
@@ -228,6 +239,7 @@ node engine/check.mjs .work/lesson
 | 명령 | 검사 내용 |
 | --- | --- |
 | `check.mjs` | 브라우저와 화면 크기를 바꿔 가며 이미지가 빠졌는지, 말풍선이 설명 대상을 가리거나 화면 밖으로 나가는지 확인합니다. `--timeline`을 붙이면 진행 표시줄의 각 단계도 클릭합니다. 아래의 모바일 **다음** 버튼 검사도 함께 합니다. |
+| `pinscan.mjs` | 핀 밑 살피기. 단계마다 핀이 놓인 자리의 그림을 읽어 핀이 글자나 아이콘 위에 얹혔는지 봅니다. `check.mjs`는 핀이 가리키는 요소의 글자만 보지만, 이 검사는 그 옆의 다른 글자까지 잡습니다. `--fix`를 붙이면 걸린 핀을 요소 바깥 빈자리로 옮기고 다시 엮습니다(누를 곳 단계와 직접 옮긴 핀은 그대로 둡니다). 대화에서는 `productshow_check`에 `pins: true`를 지정합니다. |
 | `check-next.mjs` | 모바일 **다음** 버튼 검사만 따로 합니다. Pixel 7과 iPhone 14의 화면과 터치 동작을 모사한 브라우저에서 **다음**을 누를 때마다 장면이 바뀌는지 확인합니다. 데모가 미끄러져 들어오는 페이지에서는 움직임이 끝난 뒤 누르고, 계속 움직이면 ‘움직임이 멈추지 않음’으로 알려 줍니다. |
 
 `check.mjs`는 Chromium의 데스크톱·태블릿·휴대폰, Firefox의 데스크톱, WebKit의 데스크톱·iPhone 환경에서 실행됩니다. 빠른 점검(`--quick`)은 모바일 **다음** 버튼 검사를 건너뛰고, 보고서에 건너뛰었다고 적습니다.
