@@ -9,13 +9,14 @@
 /* 크기 계산 방식을 플레이어 안에서 직접 정한다. 넣는 페이지에 * { box-sizing } 규칙이 있든 없든 같은 크기로 나오게 한다 */
 .ipd-player, .ipd-player *, .ipd-player *::before, .ipd-player *::after { box-sizing: border-box; }
 .ipd-player {
-  --ipd-accent: #2fb58a;      /* 강조색: 핀, 카드의 세로줄, 진행 표시. 기본은 Noolor 초록 */
+  --ipd-accent: #a9d8ee;      /* 강조색: 핀, 카드의 세로줄, 진행 표시. 기본은 우리 제품들이 같이 쓰는 하늘색 */
   --ipd-on-accent: #111417;      /* 강조색 위의 글자 */
   --ipd-surface: #16181d;     /* 말풍선 카드와 조작 버튼의 판 */
   --ipd-on-surface: #fff;     /* 판 위의 글자 */
   --ipd-plate: 0.32em;        /* 카드·타임라인·버튼이 같이 쓰는 모서리 */
   --ipd-plate-shadow: 0 0 0 1px color-mix(in srgb, var(--ipd-on-surface) 14%, transparent), 0 0.12em 0.5em color-mix(in srgb, var(--ipd-shadow, #000) 24%, transparent);
   --ipd-link: color-mix(in srgb, var(--ipd-accent) 66%, var(--ipd-on-surface)); /* 판 위의 강조색 글자. 어떤 판에서도 읽히게 글자색을 섞는다 */
+  --ipd-tl-h: 1.8em;          /* 하단 바의 높이 */
   --ipd-ink: #0f172a;
   --ipd-paper: #fff;
   --ipd-ease: cubic-bezier(0.65, 0, 0.35, 1);
@@ -248,20 +249,28 @@
   text-align: center; text-decoration: none;
 }
 .ipd-progress { display: none; }
-/* 하단 타임라인: 왼쪽에 챕터 이름, 오른쪽에 단계마다 한 칸. 아래쪽에 마우스를 올리면 가운데에 떠오른다.
+/* 하단 타임라인: 왼쪽에 챕터 이름, 오른쪽에 단계마다 한 칸. 독이나 작업표시줄처럼 화면 맨 아래에 붙은 전체 폭의 바이고,
+   아래쪽에 마우스를 올리면 밑에서 올라온다. 왼쪽 아래 메뉴 버튼은 그동안 바 안의 버튼이 된다.
    지나온 칸은 가라앉은 강조색, 지금 칸은 강조색. 칸에 올리면 그 단계의 설명이 보이고 누르면 그 단계로 간다.
    시연 영상: 칸 크기는 그대로 두고 지금 칸 안이 차오른다. 영상 한 편 방식: 칸 폭이 그 단계의 길이에 비례한다 */
 .ipd-timeline {
-  position: absolute; z-index: 4; left: 0; right: 0; bottom: 1.1em; margin: 0 auto;
-  width: min(38em, calc(100% - 9em)); height: 2.7em;
-  display: flex; align-items: center; gap: 1.1em; padding: 0 1.1em; border-radius: var(--ipd-plate);
-  background: var(--ipd-surface); color: var(--ipd-on-surface); box-shadow: var(--ipd-plate-shadow);
-  opacity: 0; transform: translateY(0.6em); pointer-events: none;
-  transition: opacity 0.2s var(--ipd-ease), transform 0.35s var(--ipd-out);
+  position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: var(--ipd-tl-h);
+  display: flex; align-items: center; gap: 0.9em; padding: 0 0.9em 0 3.1em;
+  background: var(--ipd-surface); color: var(--ipd-on-surface); box-shadow: 0 -1px 0 color-mix(in srgb, var(--ipd-on-surface) 12%, transparent);
+  opacity: 0; transform: translateY(100%); pointer-events: none;
+  transition: opacity 0.15s var(--ipd-ease), transform 0.3s var(--ipd-out);
 }
 .ipd-player.is-tl .ipd-timeline, .ipd-player.is-paused .ipd-timeline, .ipd-player.is-auto .ipd-timeline { opacity: 1; transform: none; pointer-events: auto; }
 @media (hover: none) { .ipd-timeline { opacity: 1; transform: none; pointer-events: auto; } }
-.ipd-tl-name { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82em; font-weight: 700; letter-spacing: -0.015em; }
+/* 바가 올라와 있는 동안 메뉴 버튼은 판을 벗고 바의 왼쪽 끝에 앉는다 */
+.ipd-bar.bl { transition: opacity 0.18s ease, left 0.3s var(--ipd-out), bottom 0.3s var(--ipd-out); }
+.ipd-player.has-tl:is(.is-tl, .is-paused, .is-auto) .ipd-bar.bl { left: 0.55em; bottom: calc((var(--ipd-tl-h) - 2em) / 2); opacity: 1; }
+.ipd-player.has-tl:is(.is-tl, .is-paused, .is-auto) .ipd-bar.bl .ipd-btn { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (hover: none) {
+  .ipd-player.has-tl .ipd-bar.bl { left: 0.55em; bottom: calc((var(--ipd-tl-h) - 2em) / 2); opacity: 1; }
+  .ipd-player.has-tl .ipd-bar.bl .ipd-btn { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.ipd-tl-name { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.76em; font-weight: 600; letter-spacing: -0.015em; }
 .ipd-tl-track { flex: 1 1 0; min-width: 0; display: flex; align-items: stretch; gap: 3px; height: 100%; }
 /* 칸 전체 높이가 누르는 영역이고, 보이는 막대는 ::before 로 그린다 */
 .ipd-tl-seg {
@@ -269,28 +278,32 @@
   --rest: color-mix(in srgb, var(--ipd-on-surface) 22%, transparent); --bar: var(--rest);
 }
 .ipd-tl-seg::before {
-  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(5px, 0.44em); transform: translateY(-50%); border-radius: 1px;
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(6px, 0.62em); transform: translateY(-50%); border-radius: 2px;
   background: var(--bar); transition: background 0.25s, transform 0.25s var(--ipd-out);
 }
 .ipd-tl-seg:hover { --bar: color-mix(in srgb, var(--ipd-on-surface) 50%, transparent); }
-.ipd-tl-seg:hover::before { transform: translateY(-50%) scaleY(1.45); }
-.ipd-tl-seg.is-past { --bar: color-mix(in srgb, var(--ipd-accent) 60%, transparent); }
+.ipd-tl-seg:hover::before { transform: translateY(-50%) scaleY(1.25); }
+.ipd-tl-seg.is-past { --bar: color-mix(in srgb, var(--ipd-accent) 52%, transparent); }
 .ipd-tl-seg.is-now { --bar: var(--ipd-accent); }
 .ipd-tl-seg:focus-visible { outline: 0.12em solid var(--ipd-on-surface); outline-offset: -0.3em; border-radius: 0.2em; }
 .ipd-timeline.is-video .ipd-tl-seg.is-now { touch-action: none; }
 .ipd-timeline.is-video .ipd-tl-seg.is-now::before { background: linear-gradient(to right, var(--ipd-accent) calc(var(--p, 0) * 100%), var(--rest) 0); }
 .ipd-timeline.is-film .ipd-tl-seg.is-now { --bar: var(--rest); }
-.ipd-tl-fill { position: absolute; left: 0; top: 50%; height: max(5px, 0.44em); transform: translateY(-50%); border-radius: 1px; width: 0; background: var(--ipd-accent); pointer-events: none; }
+.ipd-tl-fill { position: absolute; left: 0; top: 50%; height: max(6px, 0.62em); transform: translateY(-50%); border-radius: 2px; width: 0; background: var(--ipd-accent); pointer-events: none; }
 .ipd-tl-tip {
-  position: absolute; left: 50%; bottom: calc(100% + 0.5em); transform: translate(-50%, 0.3em); pointer-events: none;
+  position: absolute; left: 50%; bottom: calc(100% + 0.4em); transform: translate(var(--tx, -50%), 0.3em); pointer-events: none;
   padding: 0.5em 0.85em; border-radius: var(--ipd-plate); background: var(--ipd-surface); color: var(--ipd-on-surface); box-shadow: var(--ipd-plate-shadow);
   font-size: 0.8em; font-weight: 500; line-height: 1.4; letter-spacing: -0.01em; white-space: nowrap;
   opacity: 0; transition: opacity 0.16s var(--ipd-ease), transform 0.25s var(--ipd-out);
 }
-.ipd-tl-seg:is(:hover, :focus-visible) .ipd-tl-tip { opacity: 1; transform: translate(-50%, 0); }
+.ipd-tl-seg:is(:hover, :focus-visible) .ipd-tl-tip { opacity: 1; transform: translate(var(--tx, -50%), 0); }
+/* 양쪽 끝 칸의 설명은 화면 밖으로 나가지 않게 안쪽으로 편다 */
+.ipd-tl-tip.is-start { left: 0; --tx: 0; }
+.ipd-tl-tip.is-end { left: auto; right: 0; --tx: 0; }
 @media (hover: none) { .ipd-tl-tip { display: none; } }
 /* 좁은 화면(배치를 고르지 않은 쇼케이스): 글자 크기가 폭을 따라 작아지므로 타임라인은 누를 수 있는 크기로 따로 잡는다. 이름은 뺀다 */
-.ipd-player.is-small .ipd-timeline { left: 3.7em; right: 0.9em; bottom: 0.9em; width: auto; height: max(2em, 26px); padding: 0 8px; }
+.ipd-player.is-small { --ipd-tl-h: 26px; }
+.ipd-player.is-small .ipd-timeline { padding: 0 8px 0 3.4em; }
 .ipd-player.is-small .ipd-tl-name { display: none; }
 .ipd-canvas video.ipd-film { cursor: pointer; }
 .ipd-tl-btn {
@@ -407,7 +420,7 @@
 .ipd-dock .ipd-nav { flex: none; gap: 4px; border-radius: 0; background: none; color: inherit; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .ipd-dock .ipd-count { min-width: 3.4em; font-size: 13px; color: inherit; opacity: 0.85; white-space: nowrap; }
 .ipd-say { margin: 0; font-weight: 550; line-height: 1.45; letter-spacing: -0.012em; }
-.ipd-dock .ipd-timeline { position: relative; left: auto; right: auto; bottom: auto; margin: 0; flex: 1 1 auto; width: auto; min-width: 0; height: 36px; padding: 0 4px; gap: 12px; background: none; color: inherit; box-shadow: none; opacity: 1; transform: none; pointer-events: auto; --ipd-on-surface: currentColor; }
+.ipd-dock .ipd-timeline { position: relative; left: auto; right: auto; bottom: auto; flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 4px; gap: 12px; background: none; color: inherit; box-shadow: none; opacity: 1; transform: none; pointer-events: auto; --ipd-on-surface: currentColor; }
 .ipd-dock .ipd-tl-name { font-size: 13px; }
 .ipd-dock .ipd-tl-tip, .ipd-d.is-narrow .ipd-tl-name { display: none; }
 .ipd-dock .ipd-tl-btn { min-width: 32px; height: 32px; font-size: 13px; }

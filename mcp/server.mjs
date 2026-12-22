@@ -37,7 +37,7 @@ const TOOLS = [
   { name: 'noolor_capture', description: '찍기. showcase.json 의 sets 에 적힌 순서대로 제품을 조작하며 정지 화면·화면이 넘어가는 영상·요소 위치를 남긴다. 읽기 전용 잠금이 걸려 있다(GET 요청만, 바꾸는 이름의 버튼은 누르지 않음). 기존 결과는 지우지 않고 날짜 폴더로 복사해 둔다. 몇 분 걸린다. 사람이 구성안을 확인한 뒤에만 부른다.',
     inputSchema: { type: 'object', required: ['dir'], properties: { dir: dirProp, sets: { type: 'array', items: { type: 'string' }, description: '찍을 세트 이름들. 없으면 전부' } } },
     run: (a) => ['capture.mjs', a.dir, ...(a.sets || [])] },
-  { name: 'noolor_theme', description: '색 뽑기. 제품 화면이 실제로 쓰는 색(선택된 메뉴·주요 버튼)에서 강조색 후보를 뽑고, 화면 밝기에 맞춰 판 색을 정한다. apply 가 참이면 판 색과 뽑은 제품 색을 showcase.json 에 적는다. 강조색의 기본은 Noolor 초록이고, 사람이 제품 색을 원할 때만 accent 를 참으로 한다.',
+  { name: 'noolor_theme', description: '색 뽑기. 제품 화면이 실제로 쓰는 색(선택된 메뉴·주요 버튼)에서 강조색 후보를 뽑고, 화면 밝기에 맞춰 판 색을 정한다. apply 가 참이면 판 색과 뽑은 제품 색을 showcase.json 에 적는다. 강조색의 기본은 하늘색(#a9d8ee)이고, 사람이 제품 색을 원할 때만 accent 를 참으로 한다.',
     inputSchema: { type: 'object', required: ['dir'], properties: { dir: dirProp, apply: { type: 'boolean' }, accent: { type: 'boolean', description: 'apply 와 함께: 강조색까지 제품 색으로 바꾼다' }, path: { type: 'string', description: '색을 볼 화면 주소(기본: 로그인 직후 화면)' } } },
     run: (a) => ['theme.mjs', a.dir, a.apply && '--apply', a.accent && '--accent', a.path && `--path=${a.path}`] },
   { name: 'noolor_session', description: '로그인 이어받기. 창을 띄워 사람이 직접 로그인하게 하고 그 상태만 받아 둔다(비밀번호는 도구도 에이전트도 보지 않는다). SSO·2단계 인증 제품, 운영 주소처럼 에이전트가 계정을 넣으면 안 되는 제품에 쓴다. 부르기 전에 사람에게 "창이 뜨면 로그인해 달라"고 말한다. 받은 뒤에는 explore·capture 가 그 상태로 열린다.',

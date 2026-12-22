@@ -18,7 +18,7 @@ export const DEFAULTS = {
   app: { ready: 'body', main: null, loading: [], loadingText: '불러오는 중|로딩 중|Loading' },
   readonly: { postPolicy: 'block', allowPost: [], forbid: [] },
   labels: { start: '시작하기', home: '처음으로', menuHome: '메인 화면', next: "다음은 '{name}'입니다.", outro: '' },
-  theme: { accent: '#2fb58a', surface: '#16181d', highlight: '#2fb58a' }, // 강조색의 기본은 Noolor 초록
+  theme: { accent: '#a9d8ee', surface: '#16181d', highlight: '#a9d8ee' }, // 강조색의 기본은 우리 제품들이 같이 쓰는 하늘색
   maskEmails: true,
   mask: [], sensitive: [], sets: {}, flows: [],
 };

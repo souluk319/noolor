@@ -38,7 +38,7 @@ test('계산: 고른 색은 그것만 덮고, 잘 안 읽히면 알리되 막지
   assert.equal(r.theme.ring, '#111417', '밝은 포인트는 밝은 제품 화면 위에서 안 보이므로 테두리를 진하게');
   assert.match(resolveTheme({ palette: 'sea', custom: { title: '#dddddd' } }).warn.join(), /제목 글자/);
   assert.equal(resolveTheme({ accent: '#e5484d', palette: 'product' }).theme.accent, '#e5484d', '제품 색은 뽑은 포인트를 쓴다');
-  assert.equal(resolveTheme({ accent: '#2fb58a', product: '#e5484d', palette: 'product' }).theme.accent, '#e5484d', '강조색이 기본값이어도 제품 색 배합은 뽑은 색을 쓴다');
+  assert.equal(resolveTheme({ accent: '#a9d8ee', product: '#e5484d', palette: 'product' }).theme.accent, '#e5484d', '강조색이 기본값이어도 제품 색 배합은 뽑은 색을 쓴다');
   assert.throws(() => resolveTheme({ palette: 'x' }), /theme\.palette/);
   assert.throws(() => resolveTheme({ palette: 'sea', custom: { bg: 'blue' } }), /#rrggbb/);
   const old = { accent: '#12a58c', surface: '#16181d', highlight: '#12a58c' };

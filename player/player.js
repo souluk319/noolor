@@ -470,6 +470,7 @@
       t.innerHTML = '';
       const start = this.flow.startStepId || this.order[0];
       t.style.display = step.id === start ? 'none' : '';
+      this.root.classList.toggle('has-tl', this.plan.has(step.id) || this.pos.has(step.id));
       t.classList.toggle('is-film', this.plan.has(step.id));
       if (this.plan.has(step.id)) { t.classList.remove('is-video'); this.renderFilmTimeline(step); return; }
       const isVideo = step.type === 'video' && !!step.play; // 시연 영상만 재생 막대를 쓴다. 짧은 전환 영상은 평소 막대 그대로
@@ -519,7 +520,7 @@
         } else {
           const said = String(this.flow.steps.find((s) => s.id === pos.run[i])?.hotspots?.[0]?.label || '').replace(/\s+/g, ' ').trim();
           b.setAttribute('aria-label', `${i + 1}번째 단계로 이동${said ? `: ${said}` : ''}`);
-          if (said) { const tip = el('span', 'ipd-tl-tip', said); tip.setAttribute('aria-hidden', 'true'); b.append(tip); }
+          if (said) { const at = (i + 0.5) / pos.run.length, tip = el('span', 'ipd-tl-tip' + (at < 0.25 ? ' is-start' : at > 0.75 ? ' is-end' : ''), said); tip.setAttribute('aria-hidden', 'true'); b.append(tip); }
           b.addEventListener('click', (e) => { e.stopPropagation(); this.go(pos.run[i]); });
         }
         track.append(b);
