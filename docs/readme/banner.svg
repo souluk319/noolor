@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="Noolor: 제품 화면 위에 말풍선이 붙는 눌러 보는 데모">
+<title>Noolor</title>
+<!-- README 첫 화면 배너. 자체 배경이 있어 GitHub 밝은·어두운 테마 모두에서 같게 보인다 -->
+<defs>
+  <linearGradient id="lo-mix-r" gradientUnits="userSpaceOnUse" x1="12" y1="70" x2="52" y2="24"><stop offset="0" stop-color="#ff8262"/><stop offset="1" stop-color="#d99be0"/></linearGradient>
+  <linearGradient id="lo-mix-d" gradientUnits="userSpaceOnUse" x1="48" y1="24" x2="84" y2="74"><stop offset="0" stop-color="#8f8cf6"/><stop offset="1" stop-color="#12b3aa"/></linearGradient>
+  <linearGradient id="bn-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff8262"/><stop offset="0.5" stop-color="#a08cf0"/><stop offset="1" stop-color="#12b3aa"/></linearGradient>
+  <radialGradient id="g1" cx="0.12" cy="0.1" r="0.55"><stop offset="0" stop-color="#ff8262" stop-opacity="0.28"/><stop offset="1" stop-color="#ff8262" stop-opacity="0"/></radialGradient>
+  <radialGradient id="g2" cx="0.55" cy="0.95" r="0.5"><stop offset="0" stop-color="#8f8cf6" stop-opacity="0.26"/><stop offset="1" stop-color="#8f8cf6" stop-opacity="0"/></radialGradient>
+  <radialGradient id="g3" cx="0.95" cy="0.15" r="0.45"><stop offset="0" stop-color="#12b3aa" stop-opacity="0.24"/><stop offset="1" stop-color="#12b3aa" stop-opacity="0"/></radialGradient>
+  <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#ffffff" opacity="0.06"/></pattern>
+  <clipPath id="win"><rect x="640" y="56" width="560" height="330" rx="16"/></clipPath>
+  <clipPath id="card"><rect width="1280" height="420" rx="28"/></clipPath>
+  <filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity="0.45"/></filter>
+</defs>
+<g clip-path="url(#card)">
+  <rect width="1280" height="420" fill="#0b0e15"/>
+  <rect width="1280" height="420" fill="url(#dots)"/>
+  <rect width="1280" height="420" fill="url(#g1)"/>
+  <rect width="1280" height="420" fill="url(#g2)"/>
+  <rect width="1280" height="420" fill="url(#g3)"/>
+</g>
+<rect x="0.5" y="0.5" width="1279" height="419" rx="28" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+
+<!-- 로고 -->
+<g transform="translate(90 248) scale(1.15)">
+  <g transform="translate(0 0)"><g transform="translate(-5.929 -85.797) scale(1.0780525801971756)"><path d="M43.258 25.639A25.5 25.5 0 1 0 43.258 70.361A30.5 30.5 0 0 1 35.773 59.553A12.5 12.5 0 1 1 35.773 36.447A30.5 30.5 0 0 1 43.258 25.639Z" fill="url(#lo-mix-r)" fill-rule="evenodd"/><path d="M38 48A26 26 0 1 1 90 48A26 26 0 1 1 38 48ZM61.475 34.525L72.475 45.525A3.5 3.5 0 0 1 72.475 50.475L61.475 61.475A3.5 3.5 0 0 1 56.525 56.525L65.05 48L56.525 39.475A3.5 3.5 0 0 1 61.475 34.525Z" fill="url(#lo-mix-d)" fill-rule="evenodd"/></g></g>
+  <path d="M187.295 0L175.595 0L142.195-44.600L142.195 0L129.095 0L129.095-68.100L140.795-68.100L174.195-23.500L174.195-68.100L187.295-68.100M220.795 1.200Q213.195 1.200 207.445-2.050Q201.695-5.300 198.495-11.050Q195.295-16.800 195.295-24.400Q195.295-32 198.495-37.750Q201.695-43.500 207.445-46.750Q213.195-50 220.795-50Q228.395-50 234.145-46.750Q239.895-43.500 243.095-37.750Q246.295-32 246.295-24.400Q246.295-16.800 243.095-11.050Q239.895-5.300 234.145-2.050Q228.395 1.200 220.795 1.200M220.795-11.500Q226.195-11.500 229.595-15.100Q232.995-18.700 232.995-24.400Q232.995-30.200 229.595-33.800Q226.195-37.400 220.795-37.400Q215.395-37.400 212.045-33.850Q208.695-30.300 208.695-24.500Q208.695-18.700 212.045-15.100Q215.395-11.500 220.795-11.500M275.695 1.200Q268.095 1.200 262.345-2.050Q256.595-5.300 253.395-11.050Q250.195-16.800 250.195-24.400Q250.195-32 253.395-37.750Q256.595-43.500 262.345-46.750Q268.095-50 275.695-50Q283.295-50 289.045-46.750Q294.795-43.500 297.995-37.750Q301.195-32 301.195-24.400Q301.195-16.800 297.995-11.050Q294.795-5.300 289.045-2.050Q283.295 1.200 275.695 1.200M275.695-11.500Q281.095-11.500 284.495-15.100Q287.895-18.700 287.895-24.400Q287.895-30.200 284.495-33.800Q281.095-37.400 275.695-37.400Q270.295-37.400 266.945-33.850Q263.595-30.300 263.595-24.500Q263.595-18.700 266.945-15.100Q270.295-11.500 275.695-11.500M320.095 0.500Q316.795 0.500 314.045-0.900Q311.295-2.300 309.645-5.250Q307.995-8.200 307.995-12.900L307.995-68.100L320.995-68.100L320.995-17.500Q320.995-14 322.395-12.950Q323.795-11.900 325.795-11.900L325.795-0.200Q324.695 0.200 323.145 0.350Q321.595 0.500 320.095 0.500M355.395 1.200Q347.795 1.200 342.045-2.050Q336.295-5.300 333.095-11.050Q329.895-16.800 329.895-24.400Q329.895-32 333.095-37.750Q336.295-43.500 342.045-46.750Q347.795-50 355.395-50Q362.995-50 368.745-46.750Q374.495-43.500 377.695-37.750Q380.895-32 380.895-24.400Q380.895-16.800 377.695-11.050Q374.495-5.300 368.745-2.050Q362.995 1.200 355.395 1.200M355.395-11.500Q360.795-11.500 364.195-15.100Q367.595-18.700 367.595-24.400Q367.595-30.200 364.195-33.800Q360.795-37.400 355.395-37.400Q349.995-37.400 346.645-33.850Q343.295-30.300 343.295-24.500Q343.295-18.700 346.645-15.100Q349.995-11.500 355.395-11.500M387.695-48.900L397.495-48.900L398.795-43.700Q399.295-44.200 399.995-44.800Q402.195-46.900 405.145-48.450Q408.095-50 411.295-50Q412.895-50 414.195-49.800Q415.495-49.600 416.195-49.100L416.195-37.200L412.995-37.200Q406.495-37.200 402.995-35.200Q401.795-34.400 400.795-33.400L400.795 0L387.695 0" fill="#ffffff"/>
+</g>
+<!-- 로고 아래 단계 표시: 한 장면씩 넘긴다 -->
+<g transform="translate(94 300)">
+  <rect width="34" height="8" rx="4" fill="url(#bn-line)"/>
+  <rect x="44" width="8" height="8" rx="4" fill="#ffffff" opacity="0.22"/>
+  <rect x="62" width="8" height="8" rx="4" fill="#ffffff" opacity="0.22"/>
+  <rect x="80" width="8" height="8" rx="4" fill="#ffffff" opacity="0.22"/>
+</g>
+
+<!-- 제품 화면 -->
+<g filter="url(#sh)">
+  <rect x="640" y="56" width="560" height="330" rx="16" fill="#11141c" stroke="#ffffff" stroke-opacity="0.10"/>
+</g>
+<g clip-path="url(#win)">
+<rect x="640" y="56" width="560" height="40" fill="#171b25"/>
+<rect x="640" y="80" width="560" height="16" fill="#171b25"/>
+<circle cx="664" cy="76" r="5" fill="#ff5f57" opacity="0.85"/><circle cx="682" cy="76" r="5" fill="#febc2e" opacity="0.85"/><circle cx="700" cy="76" r="5" fill="#28c840" opacity="0.85"/>
+<rect x="830" y="67" width="180" height="18" rx="9" fill="#0f1219"/>
+<!-- 옆 메뉴 -->
+<rect x="640" y="96" width="120" height="290" fill="#0f1218"/>
+<rect x="656" y="118" width="70" height="8" rx="4" fill="#3a4152"/>
+<rect x="656" y="142" width="86" height="22" rx="6" fill="#1d2233"/><rect x="666" y="149" width="54" height="8" rx="4" fill="#8f8cf6"/>
+<rect x="656" y="178" width="60" height="8" rx="4" fill="#2a3040"/>
+<rect x="656" y="200" width="76" height="8" rx="4" fill="#2a3040"/>
+<rect x="656" y="222" width="52" height="8" rx="4" fill="#2a3040"/>
+<!-- 화면 제목 -->
+<rect x="780" y="116" width="140" height="12" rx="6" fill="#5a6275"/>
+<rect x="780" y="150" width="380" height="26" rx="6" fill="#161a24" />
+<rect x="794" y="159" width="90" height="8" rx="4" fill="#3a4152"/>
+<rect x="960" y="159" width="60" height="8" rx="4" fill="#2a3040"/>
+<rect x="1100" y="157" width="46" height="12" rx="6" fill="#2a3040" opacity="1"/>
+<rect x="780" y="184" width="380" height="26" rx="6" fill="#161a24" />
+<rect x="794" y="193" width="70" height="8" rx="4" fill="#3a4152"/>
+<rect x="960" y="193" width="80" height="8" rx="4" fill="#2a3040"/>
+<rect x="1100" y="191" width="46" height="12" rx="6" fill="#2a3040" opacity="1"/>
+<rect x="780" y="218" width="380" height="26" rx="6" fill="#1d2233" stroke="url(#bn-line)" stroke-width="2"/>
+<rect x="794" y="227" width="110" height="8" rx="4" fill="#3a4152"/>
+<rect x="960" y="227" width="50" height="8" rx="4" fill="#2a3040"/>
+<rect x="1100" y="225" width="46" height="12" rx="6" fill="#ff8262" opacity="0.9"/>
+<rect x="780" y="252" width="380" height="26" rx="6" fill="#161a24" />
+<rect x="794" y="261" width="80" height="8" rx="4" fill="#3a4152"/>
+<rect x="960" y="261" width="70" height="8" rx="4" fill="#2a3040"/>
+<rect x="1100" y="259" width="46" height="12" rx="6" fill="#2a3040" opacity="1"/>
+<rect x="780" y="286" width="380" height="26" rx="6" fill="#161a24" />
+<rect x="794" y="295" width="96" height="8" rx="4" fill="#3a4152"/>
+<rect x="960" y="295" width="40" height="8" rx="4" fill="#2a3040"/>
+<rect x="1100" y="293" width="46" height="12" rx="6" fill="#2a3040" opacity="1"/>
+<rect x="780" y="320" width="380" height="26" rx="6" fill="#161a24" />
+<rect x="794" y="329" width="64" height="8" rx="4" fill="#3a4152"/>
+<rect x="960" y="329" width="66" height="8" rx="4" fill="#2a3040"/>
+<rect x="1100" y="327" width="46" height="12" rx="6" fill="#2a3040" opacity="1"/>
+
+</g>
+<rect x="640.5" y="56.5" width="559" height="329" rx="15.5" fill="none" stroke="#ffffff" stroke-opacity="0.10"/>
+<!-- 핀 -->
+<circle cx="1123" cy="232" r="22" fill="#ff8262" opacity="0.18"/>
+<circle cx="1123" cy="232" r="13" fill="#ff8262" opacity="0.35"/>
+<circle cx="1123" cy="232" r="7" fill="#ff8262" stroke="#ffffff" stroke-width="2.5"/>
+
+<!-- 말풍선 -->
+<g filter="url(#sh)">
+  <path d="M846 262 h230 a12 12 0 0 1 12 12 v84 a12 12 0 0 1 -12 12 h-230 a12 12 0 0 1 -12 -12 v-84 a12 12 0 0 1 12 -12 Z M1104 252 l-22 14 h-14 Z" fill="#ffffff"/>
+</g>
+<path d="M1076 262 L1112 244 L1092 266 Z" fill="#ffffff"/>
+<rect x="852" y="280" width="128" height="10" rx="5" fill="#1b1f2a"/>
+<rect x="852" y="300" width="200" height="7" rx="3.5" fill="#b6bccb"/>
+<rect x="852" y="314" width="170" height="7" rx="3.5" fill="#b6bccb"/>
+<rect x="852" y="342" width="40" height="7" rx="3.5" fill="#d3d7e0"/>
+<rect x="1010" y="334" width="62" height="24" rx="12" fill="url(#bn-line)"/>
+<path d="M1037 341 l6 5 l-6 5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+<!-- 커서 -->
+<path d="M1131 240 l0 26 l7 -6 l5 11 l5 -2 l-5 -11 l9 -1 Z" fill="#ffffff" stroke="#0b0e15" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
