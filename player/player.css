@@ -257,7 +257,7 @@
   position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: var(--ipd-tl-h);
   display: flex; align-items: center; gap: 0.9em; padding: 0 0.9em 0 3.1em;
   background: var(--ipd-surface); color: var(--ipd-on-surface); box-shadow: 0 -1px 0 color-mix(in srgb, var(--ipd-on-surface) 12%, transparent);
-  opacity: 0; transform: translateY(100%); pointer-events: none;
+  opacity: 0; transform: translateY(70%); pointer-events: none;
   transition: opacity 0.15s var(--ipd-ease), transform 0.3s var(--ipd-out);
 }
 .ipd-player.is-tl .ipd-timeline, .ipd-player.is-paused .ipd-timeline, .ipd-player.is-auto .ipd-timeline { opacity: 1; transform: none; pointer-events: auto; }
