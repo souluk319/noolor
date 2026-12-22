@@ -271,7 +271,7 @@
     const pbox = $('pals'); pbox.textContent = '';
     for (const [id, p] of Object.entries(S.state.palettes || {})) {
       const b = document.createElement('button'); b.className = id === pal ? 'on' : ''; b.dataset.v = id;
-      const acc = p.accent || th.accent;
+      const acc = p.accent || th.product || th.accent;
       b.innerHTML = `<span class="dots"><i style="background:${p.bg}"></i><i style="background:${acc}"></i><i style="background:${p.surface}"></i></span><span></span>`;
       b.lastChild.textContent = p.name; b.onclick = () => saveTheme({ palette: id }); pbox.append(b);
     }

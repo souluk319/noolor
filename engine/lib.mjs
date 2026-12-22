@@ -18,7 +18,7 @@ export const DEFAULTS = {
   app: { ready: 'body', main: null, loading: [], loadingText: '불러오는 중|로딩 중|Loading' },
   readonly: { postPolicy: 'block', allowPost: [], forbid: [] },
   labels: { start: '시작하기', home: '처음으로', menuHome: '메인 화면', next: "다음은 '{name}'입니다.", outro: '' },
-  theme: { accent: '#12a58c', surface: '#16181d', highlight: '#12a58c' },
+  theme: { accent: '#2fb58a', surface: '#16181d', highlight: '#2fb58a' }, // 강조색의 기본은 Noolor 초록
   maskEmails: true,
   mask: [], sensitive: [], sets: {}, flows: [],
 };
@@ -62,7 +62,7 @@ export const loadShowcase = (dirArg) => {
     } };
 };
 // ── 색 배합
-// 섹션 배경(bg), 제목 글자(title), 포인트(accent), 말풍선·조작기 판(surface). 제품 색은 제품 화면에서 뽑은 포인트(theme.accent)를 쓴다.
+// 섹션 배경(bg), 제목 글자(title), 포인트(accent), 말풍선·조작기 판(surface). 제품 색은 제품 화면에서 뽑은 포인트(theme.product, 없으면 theme.accent)를 쓴다.
 // 8종 모두 제목·설명·버튼·말풍선 글자 대비가 4.5:1 이상이다(가장 낮은 것이 주황 버튼 글자 4.8)
 export const PALETTES = {
   product: { name: '제품 색', bg: '#f4f5f7', title: '#15171c', accent: null, surface: '#ffffff' },
@@ -88,7 +88,7 @@ export const resolveTheme = (t = {}) => {
   const c = { ...t.custom }, bad = Object.entries(c).filter(([, v]) => v && !hex(v)).map(([k]) => k);
   if (bad.length) throw new Error(`theme.custom 의 색은 #rrggbb 꼴로 적는다: ${bad.join(', ')}`);
   const pick = (k, d) => hex(c[k]) || d;
-  const bg = pick('bg', p.bg), title = pick('title', p.title), accent = pick('accent', p.accent || hex(t.accent) || '#5b52de'), surface = pick('surface', p.surface);
+  const bg = pick('bg', p.bg), title = pick('title', p.title), accent = pick('accent', p.accent || hex(t.product) || hex(t.accent) || '#5b52de'), surface = pick('surface', p.surface);
   const onAccent = pick('onAccent', best(accent)), onSurface = best(surface);
   const shadow = pick('shadow', lum(bg) < 0.2 ? '#000000' : mixColor(accent, '#15171c', 0.35));
   const theme = { palette: t.palette, bg, title, accent, surface, onAccent, onSurface, shadow,

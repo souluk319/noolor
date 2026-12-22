@@ -3,7 +3,7 @@
 //   --device 를 주면 제품의 모바일 화면(390×844)을 찍는 쇼케이스가 된다
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { saveShowcase, say, syncPlayer } from './lib.mjs';
+import { DEFAULTS, saveShowcase, say, syncPlayer } from './lib.mjs';
 const args = process.argv.slice(2);
 const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const dir = resolve(args.find((a) => !a.startsWith('--')) || '.');
@@ -17,7 +17,7 @@ const cfg = {
   browser: { ...(opt('device') ? { device: opt('device'), viewport: { width: 390, height: 844 } } : { viewport: { width: 1568, height: 782 } }), dpr: 2, locale: 'ko-KR', timezone: 'Asia/Seoul', colorScheme: 'light' },
   ...(opt('user-env') ? { login: { path: '/', userEnv: opt('user-env'), passEnv: opt('pass-env') || 'PASS' } } : {}),
   app: { ready: 'body', main: null },
-  theme: { accent: '#12a58c', surface: '#16181d', highlight: '#12a58c' },
+  theme: { ...DEFAULTS.theme },
   // 새로 만드는 쇼케이스는 리모컨 배치 + 말풍선으로 시작한다(에디터의 보여 주는 방식에서 바꾼다)
   design: { layout: 'remote', guide: 'bubble' },
   sets: {}, flows: [],

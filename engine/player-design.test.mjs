@@ -216,3 +216,44 @@ test('모서리 버튼: 평소 살짝 투명(뒤가 비침), 올리면 진하게
   assert.ok(o >= 0.8 && o < 1, `모바일 평소 투명도 ${o}`);
   await page.context().close();
 });
+
+test('타임라인: 챕터 이름과 같은 폭의 칸, 칸에 올리면 그 단계의 설명', async () => {
+  for (const design of [null, { layout: 'remote', guide: 'bubble', controls: 'overlay' }]) {
+    const dir = make(design); build(dir);
+    const page = await open(dir, PC), ids = await images(page);
+    await go(page, ids[1]);
+    const box = await page.locator('.ipd-screen, .ipd-player').last().boundingBox();
+    await page.mouse.move(box.x + box.width * 0.95, box.y + box.height - 12); await page.waitForTimeout(500);
+    const got = await page.evaluate(() => {
+      const r = document.querySelector('.ipd-player'), p = r.__ipd, t = r.querySelector('.ipd-timeline').getBoundingClientRect(), s = p.stage.getBoundingClientRect();
+      const steps = p.flow.steps, ch = steps.slice(0, steps.findIndex((x) => x.id === p.current.id)).reverse().find((x) => x.type === 'chapter' && x.menu);
+      return { name: r.querySelector('.ipd-tl-name').textContent, menu: ch.menu, widths: [...r.querySelectorAll('.ipd-tl-seg')].map((e) => e.getBoundingClientRect().width),
+        off: Math.abs((t.left + t.right) / 2 - (s.left + s.right) / 2), total: p.pos.get(p.current.id).total, first: steps.find((x) => x.id === p.pos.get(p.current.id).run[0]).hotspots[0].label.replace(/\s+/g, ' ') };
+    });
+    assert.equal(got.name, got.menu); assert.equal(got.widths.length, got.total);
+    assert.ok(Math.max(...got.widths) - Math.min(...got.widths) < 1, '칸 폭이 같다'); assert.ok(got.off < 1.5, `가운데에서 ${got.off}px 벗어남`);
+    const seg = page.locator('.ipd-tl-seg').first(); await seg.hover(); await page.waitForTimeout(400);
+    assert.equal(await seg.locator('.ipd-tl-tip').textContent(), got.first);
+    assert.equal(await seg.locator('.ipd-tl-tip').evaluate((e) => +getComputedStyle(e).opacity), 1);
+    await seg.click(); assert.equal(await now(page), await page.evaluate(() => { const p = document.querySelector('.ipd-player').__ipd; return p.pos.get(p.current.id).run[0]; }));
+    assert.deepEqual(page.errors, []); await page.context().close();
+  }
+});
+
+test('타임라인: 시연 영상에서도 칸 폭은 그대로이고 지금 칸 안이 차오른다', async () => {
+  const dir = make({ layout: 'remote', guide: 'bubble' }, (cfg) => { cfg.flows[0].chapters[0].steps.find((s) => s.clip).play = true; }); build(dir);
+  const page = await open(dir, PC);
+  await go(page, await page.evaluate(() => document.querySelector('.ipd-player').__ipd.flow.steps.find((s) => s.play).id));
+  await page.waitForFunction(() => +document.querySelector('.ipd-tl-seg.is-now').style.getPropertyValue('--p') > 0.1);
+  const w = await page.locator('.ipd-tl-seg').evaluateAll((a) => a.map((e) => e.getBoundingClientRect().width));
+  assert.ok(w.length > 1 && Math.min(...w) > 0 && Math.max(...w) - Math.min(...w) < 1, `칸 폭 ${w}`);
+  await page.context().close();
+});
+
+test('작은 화면(배치 없음): 타임라인을 누를 수 있는 높이로 둔다', async () => {
+  const dir = make(null); build(dir);
+  const page = await open(dir, MOBILE); await go(page, (await images(page))[1]); await page.waitForTimeout(400);
+  const t = await page.locator('.ipd-timeline').boundingBox(), p = await page.locator('.ipd-player').boundingBox();
+  assert.ok(t.height >= 26 && t.x >= p.x && t.x + t.width <= p.x + p.width && t.y + t.height <= p.y + p.height, JSON.stringify([t, p]));
+  await page.context().close();
+});

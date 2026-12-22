@@ -46,8 +46,8 @@
   "maskCss": [ [".user-name", "데모 사용자"], ["img.avatar", "blur"] ],  // 이름을 미리 알 수 없는 곳은 선택자로 집어 통째로 바꾼다. "blur" 는 흐리게
   "sensitive": ["고객사이름"],                             // 점검 때 화면과 문구에서 찾을 금지어
   "readonly": { "postPolicy": "block", "allowPost": ["/api/search$"] },   // 조회에 POST 를 쓰는 제품이면 그 주소만 열어 준다
-  "theme": { "accent": "#12a58c", "surface": "#16181d", "highlight": "#12a58c" },   // accent 는 theme 이 제품 화면에서 뽑는다
-  //  색 배합을 쓰려면: "theme": { "accent": "#12a58c", "palette": "sea", "custom": { "accent": "#0a6ebd" } }  (아래 표)
+  "theme": { "accent": "#2fb58a", "surface": "#16181d", "highlight": "#2fb58a", "product": "#6d4aff" },   // accent 의 기본은 Noolor 초록. product 는 theme 이 제품 화면에서 뽑은 색
+  //  색 배합을 쓰려면: "theme": { "accent": "#2fb58a", "palette": "sea", "custom": { "accent": "#0a6ebd" } }  (아래 표)
   "design": { "layout": "remote", "guide": "bubble", "controls": "overlay" },   // 선택. 배치와 설명 방식(아래 표). 없으면 예전 모습 그대로다
   "cta": { "label": "도입 문의하기", "href": "https://…" },   // 선택. 챕터 목록 맨 아래 버튼
   "home": { "background": "세트/화면이름" },                 // 선택. 첫 화면 배경
@@ -61,7 +61,7 @@
 
 | palette | 이름 | 섹션 배경 | 제목 글자 | 포인트 | 판 |
 |---|---|---|---|---|---|
-| `product` | 제품 색 | #f4f5f7 | #15171c | 제품에서 뽑은 `theme.accent` | #ffffff |
+| `product` | 제품 색 | #f4f5f7 | #15171c | 제품에서 뽑은 `theme.product`(없으면 `theme.accent`) | #ffffff |
 | `orange` | 주황 | #e9edeb | #141a17 | #cf3f12 | #f8faf9 |
 | `midnight` | 한밤 | #222b27 | #f3f6f4 | #ff7a50 | #18201c |
 | `nightsea` | 밤바다 | #101a2e | #eef3ff | #7aa2ff | #1b2844 |
