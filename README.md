@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/readme/logo.svg" alt="Noolor" width="360">
+  <img src="docs/readme/banner.svg" alt="Noolor: 제품 화면 위에 말풍선이 붙는 눌러 보는 데모" width="100%">
   <h3>제품 주소만 주면, 방문자가 직접 눌러 보는 데모가 됩니다</h3>
   <p>AI가 제품을 둘러보고, 보여 줄 장면을 고르고, 설명을 쓰고, 촬영과 점검까지 마칩니다.<br>완성된 데모는 웹사이트에 코드 한 줄로 붙습니다.</p>
   <p><strong>출시 예정</strong> · 지금은 내부에서 먼저 쓰고 있습니다</p>
