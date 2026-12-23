@@ -135,7 +135,7 @@ export const editorApi = (dirArg) => {
       const { sc, raw } = open();
       const hex = (v) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v.toLowerCase() : null);
       raw.theme = { ...(raw.theme || {}) };
-      if (hex(b.accent)) { raw.theme.accent = hex(b.accent); raw.theme.highlight = hex(b.accent); }
+      if (hex(b.accent)) { raw.theme.accent = hex(b.accent); raw.theme.highlight = hex(b.accent); if (raw.theme.palette === 'product') raw.theme.product = hex(b.accent); }
       if (hex(b.surface)) raw.theme.surface = hex(b.surface);
       // 색 배합: 고르면 하나씩 덮은 색(custom)은 비운다. null 이면 배합을 쓰지 않는다(예전 색)
       if ('palette' in b) {

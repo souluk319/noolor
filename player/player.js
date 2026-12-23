@@ -200,6 +200,7 @@
       const fit = () => {
         if (this.design) { this.fitDesign(); return; }
         r.style.fontSize = (this.tall ? 13 : clamp(r.clientWidth / 82, 7, 22)) + 'px';
+        r.classList.toggle('is-small', r.clientWidth <= 640);
         this.placeCallouts();
       };
       new ResizeObserver(fit).observe(r);
@@ -424,7 +425,6 @@
         if (hadFocus && !this.root.contains(document.activeElement)) this.root.focus({ preventScroll: true });
       });
       if (push && this.current) this.history.push(this.current.id);
-      const wasVideo = !!(this.current && this.current.type === 'video' && this.current.play);
       const prev = this.current;
       const pl = this.plan.get(id);
       // 영상 한 편 방식에서 바로 다음 지점으로 넘어갈 때만 그 사이 영상을 재생한다. 뒤로 가거나 건너뛸 때는 바로 그 지점을 보여 준다
@@ -439,7 +439,7 @@
       this.root.classList.toggle('is-film', !!pl);
       this.root.classList.toggle('is-auto', !!pl && this.auto);
       this.menu.classList.remove('is-on');
-      this.renderTimeline(step, wasVideo);
+      this.renderTimeline(step);
       if (step.type === 'chapter') this.showChapter(step);
       else if (step.type === 'video') this.showVideo(step);
       else if (flows) this.showFilm(step, pl);
@@ -456,14 +456,21 @@
       this.root.dispatchEvent(new CustomEvent('ipd:step', { detail: { id: step.id } }));
     }
 
-    // 하단 타임라인. 정지 화면에서는 같은 폭의 구간 막대만 보인다.
-    // 영상 스텝에서는 현재 구간이 길게 늘어나 재생 막대가 되고(나머지는 점으로 줄어든다),
-    // 왼쪽에 재생/일시정지와 시간, 오른쪽에 배속이 붙는다.
-    renderTimeline(step, wasVideo) {
+    // 타임라인 왼쪽에 적는 이름: 지금 단계가 들어 있는 챕터
+    chapterName(step) {
+      const steps = this.flow.steps;
+      for (let i = steps.findIndex((s) => s.id === step.id); i >= 0; i--) if (steps[i].type === 'chapter' && steps[i].menu && steps[i].id !== 'main') return el('span', 'ipd-tl-name', steps[i].menu);
+      return '';
+    }
+
+    // 하단 타임라인. 챕터 이름과, 단계마다 같은 폭의 칸을 둔다.
+    // 영상 스텝에서는 칸 크기는 그대로 두고 지금 칸 안이 차오르며, 왼쪽에 재생/일시정지와 시간, 오른쪽에 배속이 붙는다.
+    renderTimeline(step) {
       const t = this.timeline;
       t.innerHTML = '';
       const start = this.flow.startStepId || this.order[0];
       t.style.display = step.id === start ? 'none' : '';
+      this.root.classList.toggle('has-tl', this.plan.has(step.id) || this.pos.has(step.id));
       t.classList.toggle('is-film', this.plan.has(step.id));
       if (this.plan.has(step.id)) { t.classList.remove('is-video'); this.renderFilmTimeline(step); return; }
       const isVideo = step.type === 'video' && !!step.play; // 시연 영상만 재생 막대를 쓴다. 짧은 전환 영상은 평소 막대 그대로
@@ -479,9 +486,7 @@
         b.type = 'button';
         if (now && isVideo) {
           b.setAttribute('aria-label', '영상 재생 위치');
-          const knob = el('span', 'ipd-tl-knob');
-          b.append(knob);
-          this.tl = { seg: b, knob };
+          this.tl = { seg: b };
           // 누르거나 끌어서 재생 위치를 옮긴다
           const seek = (e) => {
             const v = this.video, r = b.getBoundingClientRect();
@@ -513,8 +518,9 @@
             e.preventDefault(); e.stopPropagation(); this.tick();
           });
         } else {
-          b.setAttribute('aria-label', `${i + 1}번째 단계로 이동`);
-          b.title = `${i + 1} / ${pos.total}`;
+          const said = String(this.flow.steps.find((s) => s.id === pos.run[i])?.hotspots?.[0]?.label || '').replace(/\s+/g, ' ').trim();
+          b.setAttribute('aria-label', `${i + 1}번째 단계로 이동${said ? `: ${said}` : ''}`);
+          if (said) { const at = (i + 0.5) / pos.run.length, tip = el('span', 'ipd-tl-tip' + (at < 0.25 ? ' is-start' : at > 0.75 ? ' is-end' : ''), said); tip.setAttribute('aria-hidden', 'true'); b.append(tip); }
           b.addEventListener('click', (e) => { e.stopPropagation(); this.go(pos.run[i]); });
         }
         track.append(b);
@@ -530,13 +536,11 @@
         const rate = el('button', 'ipd-tl-btn ipd-tl-rate');
         rate.type = 'button';
         rate.addEventListener('click', (e) => { e.stopPropagation(); this.cycleRate(); });
-        t.append(play, time, track, rate);
+        t.append(this.chapterName(step), play, time, track, rate);
         Object.assign(this.tl, { play, cur, tot, rate });
         this.paintControls();
-      } else t.append(track);
-      // 구간 폭이 바뀌는 모습이 보이도록, 이전 상태로 그린 뒤 다음 프레임에 상태를 바꾼다
-      t.classList.toggle('is-video', wasVideo && !isVideo ? true : isVideo && !wasVideo ? false : isVideo);
-      if (isVideo !== !!wasVideo) { void t.offsetWidth; t.classList.toggle('is-video', isVideo); }
+      } else t.append(this.chapterName(step), track);
+      t.classList.toggle('is-video', isVideo);
     }
 
     // ── 영상 한 편 방식 ─────────────────────────────────────────────
@@ -565,13 +569,11 @@
         fills.push(fill);
         track.append(b);
       });
-      const knob = el('span', 'ipd-tl-knob');
-      fills[now].parentNode.append(knob);
       const rate = el('button', 'ipd-tl-btn ipd-tl-rate');
       rate.type = 'button';
       rate.addEventListener('click', (e) => { e.stopPropagation(); this.cycleRate(); });
-      t.append(play, time, track, rate);
-      this.tl = { film: true, play, cur, tot, rate, knob, track, fill: fills[now], span: this.plan.get(step.id) };
+      t.append(this.chapterName(step), play, time, track, rate);
+      this.tl = { film: true, play, cur, tot, rate, track, fill: fills[now], span: this.plan.get(step.id) };
       this.paintControls();
       this.filmTick();
     }
@@ -663,10 +665,9 @@
 
     filmTick() {
       const tl = this.tl;
-      if (!tl || !tl.film || !tl.knob.isConnected) return;
+      if (!tl || !tl.film || !tl.fill.isConnected) return;
       const vt = this.filmTime(), T = this.filmTotal || 1, sp = tl.span;
       const part = clamp((vt - sp.s) / (sp.m + sp.d), 0, 1) * 100 + '%';
-      tl.knob.style.left = part;
       tl.fill.style.width = part;
       const mmss = (sec) => { const n = Math.max(0, Math.floor(sec)); return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); };
       tl.cur.textContent = mmss(vt);
@@ -704,14 +705,13 @@
       return [a, Math.max(a, z)];
     }
 
-    // 재생 막대의 점 위치와 시간 표시를 영상 위치에 맞춘다
+    // 지금 칸이 찬 정도와 시간 표시를 영상 위치에 맞춘다
     tick() {
       const v = this.video, tl = this.tl, step = this.current;
-      if (!v || !tl || !tl.knob.isConnected) return;
+      if (!v || !tl || !tl.seg.isConnected) return;
       const [a, z] = this.range(step, v);
       const len = z - a, base = step.rate || 1;
       const p = len > 0 ? clamp((v.currentTime - a) / len, 0, 1) : 0;
-      tl.knob.style.left = p * 100 + '%';
       tl.seg.style.setProperty('--p', String(p));
       const mmss = (sec) => { const n = Math.max(0, Math.floor(sec)); return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); };
       // 시간은 만든 사람이 정한 배속 기준으로 보여 준다(2배속 20초 영상은 00:10)
